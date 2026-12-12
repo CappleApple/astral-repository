@@ -13,6 +13,8 @@ import com.cappleapple.astralrepository.platform.network.PacketDistributor;
 
 /** One ordered editor session; acknowledgements update the model, never the active text widgets. */
 public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<com.cappleapple.astralrepository.menu.RuneSettingsMenu> implements GhostIngredientScreen {
+    int getGuiLeft(){return leftPos;}
+    int getGuiTop(){return topPos;}
     private static final ResourceLocation PANEL=texture("rune_settings.png");
     private static final ResourceLocation BUTTON=sprite("rune_button"), HOVER=sprite("rune_button_hovered"), DISABLED=sprite("rune_button_disabled"), THUMB=sprite("rune_scroll_thumb");
     private static final int TEXT=0xd9defb, MUTED=0xa5b2dd, ERROR=0xf18caf;
@@ -24,6 +26,7 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     }
     private RuneSettingsPackets.Page page;
     private final RuneFilterSearch catalogue = new RuneFilterSearch();
+    private final RuneWorkbench workbench = new RuneWorkbench(this,catalogue);
     private final ArrayDeque<Change> changes = new ArrayDeque<>();
     private final List<AbstractWidget> settings = new ArrayList<>();
     private EditBox minimum, stock, priority;
@@ -36,6 +39,7 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     private int left, top, offset;
     private long revision, acknowledged, sentRevision, debounceUntil;
     private Values sentValues;
+    private Operation sentOperation;
     private String error = "";
 
     public RuneSettingsScreen(com.cappleapple.astralrepository.menu.RuneSettingsMenu menu,net.minecraft.world.entity.player.Inventory inventory,Component title) {
@@ -65,6 +69,12 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
         if (!value.accepted()) error = value.status();
         if (value.closed()) { closed = true; changes.clear(); super.onClose(); return; }
         page = value; inFlight = false;
+        workbench.receive(page);
+        if(value.accepted() && (sentOperation==Operation.PASTE||sentOperation==Operation.PASTE_LINKS)){
+            blacklist=value.blacklist();enabled=value.enabled();
+            minimum.setValue(Long.toString(value.minimum()));stock.setValue(value.targetAmount()==Long.MAX_VALUE?"-1":Long.toString(value.targetAmount()));priority.setValue(Integer.toString(value.priority()));
+            acknowledged=revision;
+        }
         if (sentValues != null && sentValues.matches(value)) acknowledged = Math.max(acknowledged, sentRevision);
         // Do not replace field values, selection, cursor, focus, or newer toggle drafts on an ACK.
         offset = Math.min(offset, Math.max(0, (page.entries().size()+1+8)/9-2)*9);
@@ -73,7 +83,7 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     @Override public boolean isPauseScreen() { return false; }
     @Override protected void containerTick() { super.containerTick(); flushCadences(false);pump(false); }
     @Override protected void init() {
-        if(cadenceOpen)closeCadence();super.init();left=leftPos;top=topPos;
+        if(cadenceOpen)closeCadence();workbench.close();super.init();left=leftPos;top=topPos;
         settings.clear();
         modeButton=button(settings,8,7,108,20,page.mode().title(),b->enqueue(Operation.SET_MODE,"",1));
         running=button(settings,122,7,100,20,"",b->{enabled=!enabled;changed(true);});
@@ -108,8 +118,11 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
         running.setMessage(Component.literal(enabled?"Enabled":"Disabled"));modeButton.setMessage(Component.literal(page.mode().title()));
         blocking.setMessage(Component.literal(blacklist?"Blacklist":"Whitelist"));
         boolean transfer=page.mode()!=com.cappleapple.astralrepository.content.RuneLayer.Mode.FILTER;
-        minimum.visible=stock.visible=unlink.visible=cadenceButton.visible=transfer;
+        minimum.visible=stock.visible=unlink.visible=cadenceButton.visible=transfer&&!page.program().passive();
+        if(stockkeeping())stock.visible=true;
+        if(page.program().passive())modeButton.setMessage(Component.literal(page.program().output().text));
     }
+    private boolean stockkeeping(){return page.program().output()==com.cappleapple.astralrepository.content.RuneProgram.Output.STOCKKEEP;}
     public void openCadence(){
         if(cadenceOpen)return;cadenceOpen=true;setFocused(null);cadenceFields.clear();
         int rows=Integer.bitCount(page.resources()&15);cadenceHeight=rows*42+78;cadenceTop=(height-cadenceHeight)/2;
@@ -133,7 +146,11 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
         for(var kind:List.copyOf(dirtyCadences))try{var fields=cadenceFields.get(kind);int amount=Integer.parseInt(fields[0].getValue()),ticks=Integer.parseInt(fields[1].getValue());fields[0].setTextColor(amount<0||amount>kind.maximum()?ERROR:TEXT);fields[1].setTextColor(ticks<kind.minimumTicks()?ERROR:TEXT);if(amount<0||amount>kind.maximum()||ticks<kind.minimumTicks())continue;dirtyCadences.remove(kind);enqueue(Operation.SET_CADENCE,kind.name()+":"+amount+":"+ticks,-1);}catch(NumberFormatException ignored){}
     }
     private void closeCadence(){flushCadences(true);dirtyCadences.clear();cadenceOpen=false;for(var widget:cadenceWidgets)removeWidget(widget);cadenceWidgets.clear();cadenceFields.clear();setFocused(null);refreshControls();}
-    @Override public boolean keyPressed(int key,int scan,int modifiers){if(cadenceOpen){if(key==256){closeCadence();return true;}return getFocused()!=null&&getFocused().keyPressed(key,scan,modifiers);}return super.keyPressed(key,scan,modifiers);}
+    @Override public boolean keyPressed(int key,int scan,int modifiers){if(workbench.open())return workbench.key(key,scan,modifiers);if(cadenceOpen){if(key==256){closeCadence();return true;}return getFocused()!=null&&getFocused().keyPressed(key,scan,modifiers);}return super.keyPressed(key,scan,modifiers);}
+    @Override public boolean charTyped(char ch,int modifiers){return workbench.open()?workbench.type(ch,modifiers):super.charTyped(ch,modifiers);}
+    public void openLogic(){workbench.show(true);}
+    public void openCatalogue(){workbench.show(false);}
+    void runOperation(Operation op,String rule){enqueue(op,rule,-1);}
     private void changed(boolean immediate) {
         if (closed || closeRequested) return;
         revision++; debounceUntil = Util.getMillis() + 200; error = ""; refreshControls(); if (immediate) pump(true);
@@ -144,13 +161,13 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     }
     /** Done and Escape both flush valid pending values before closing the server session. */
     public void apply() { if (closed) return;flushCadences(true); error = ""; closeRequested = true; refreshControls(); pump(true); }
-    @Override public void onClose() { if(cadenceOpen)closeCadence();else apply(); }
+    @Override public void onClose() { if(workbench.open())workbench.close();else if(cadenceOpen)closeCadence();else apply(); }
     private void pump(boolean immediate) {
         if (closed || inFlight || minimum == null || page.session().equals(new UUID(0,0))) return;
         if (changes.isEmpty() && !closeRequested && (revision <= acknowledged || (!immediate && Util.getMillis() < debounceUntil))) return;
         Values values = values(immediate || closeRequested || !changes.isEmpty()); if (values == null) return;
         Change change = changes.isEmpty() ? new Change(closeRequested ? Operation.SAVE : Operation.AUTOSAVE, "", -1) : changes.removeFirst();
-        inFlight = true; sentRevision = revision; sentValues = values; refreshControls();
+        inFlight = true; sentOperation=change.operation(); sentRevision = revision; sentValues = values; refreshControls();
         PacketDistributor.sendToServer(new RuneSettingsPackets.Action(page.session(), change.operation(), values.all(), values.blacklist(), values.enabled(), values.minimum(), values.target(), values.priority(), change.rule(), change.index()));
     }
     private Values values(boolean keepValidFields) {
@@ -173,6 +190,8 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(cadenceOpen){for(var widget:cadenceWidgets)if(widget.mouseClicked(x,y,button)){setFocused(widget);setDragging(true);break;}return true;}
+        if(!closeRequested&&workbench.click(x,y,button))return true;
+        if(!closeRequested&&page.program().passive()&&modeButton.isMouseOver(x,y)){openLogic();return true;}
         if(!closeRequested&&button==1&&modeButton.isMouseOver(x,y)){enqueue(Operation.SET_MODE,"",-1);return true;}
         int cell=cell(x,y);
         if(cell>=0){
@@ -185,10 +204,11 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
         return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseScrolled(double x,double y,double dy){
+        if(workbench.scroll(x,y,dy))return true;
         if(cadenceOpen){for(var e:cadenceFields.entrySet())if(NumericScroll.adjust(e.getValue()[0],x,y,dy,0,e.getKey().maximum(),false)||NumericScroll.adjust(e.getValue()[1],x,y,dy,e.getKey().minimumTicks(),Integer.MAX_VALUE,false))return true;return true;}
         if(!closeRequested){
             if(NumericScroll.adjust(minimum,x,y,dy,0,Long.MAX_VALUE,false)||NumericScroll.adjust(stock,x,y,dy,0,Long.MAX_VALUE,true)||NumericScroll.adjust(priority,x,y,dy,-999,999,false))return true;
-            if(dy!=0&&modeButton.isMouseOver(x,y)){enqueue(Operation.SET_MODE,"",dy>0?1:-1);return true;}
+            if(dy!=0&&!page.program().passive()&&modeButton.isMouseOver(x,y)){enqueue(Operation.SET_MODE,"",dy>0?1:-1);return true;}
             if(dy!=0&&cell(x,y)>=0){offset=com.cappleapple.astralrepository.platform.Backport.clamp(offset/9+(dy>0?-1:1),0,scrollLimit())*9;return true;}
         }
         return super.mouseScrolled(x,y,dy);
@@ -203,10 +223,22 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
             {
                 var option=index<page.rules().size()?catalogue.option(page.rules().get(index)):null;
                 if(option!=null)RuneUi.icon(g,option,x+3,y+3);
+                if(!page.program().clauses().isEmpty()){
+                    String number=Integer.toString(index+1);
+                    g.pose().pushPose();g.pose().translate(0,0,205);
+                    g.fill(x,y,x+font.width(number)+2,y+9,0xd6101334);
+                    g.drawString(font,number,x+1,y+1,0xff8dfcf2,false);
+                    g.pose().popPose();
+                }
                 if(page.entries().get(index).contains("(exact data)"))g.drawString(font,"=",x+14,y+13,TEXT,false);
             }
         }
         if(scrollLimit()>0)com.cappleapple.astralrepository.platform.ClientBackport.blitSprite(g,THUMB,left+224,top+32+offset/9*32/scrollLimit(),3,16);
+        if(stockkeeping()){
+            g.drawString(font,"Target",left+13,top+126,0x9eeada,false);
+            g.drawString(font,"Item #1",left+149,top+126,0x9eeada,false);
+            g.drawString(font,"1–4096",left+75,top+110,MUTED,false);
+        }else if(page.program().passive())g.drawString(font,"Use the shard tab to edit rune logic",left+10,top+124,0x9eeada,false);
         if(minimum.visible){g.drawString(font,"Keep",left+8,top+110,MUTED,false);g.drawString(font,"Limit",left+74,top+110,MUTED,false);}
         g.drawString(font,"Priority",left+8,top+90,MUTED,false);
         g.drawString(font,playerInventoryTitle,left+34,top+173,MUTED,false);
@@ -215,7 +247,10 @@ public final class RuneSettingsScreen extends net.minecraft.client.gui.screens.i
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){}
     public int getSlotColor(int slot){return 0;}
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        super.render(g,cadenceOpen?-1:mx,cadenceOpen?-1:my,partial);
+        boolean modal=cadenceOpen||workbench.open();
+        super.render(g,modal?-1:mx,modal?-1:my,partial);
+        if(!cadenceOpen)workbench.render(g,mx,my,partial);
+        if(workbench.open())return;
         if(cadenceOpen){
             g.pose().pushPose();g.pose().translate(0,0,500);g.fill(0,0,width,height,0x99000000);
             AstralInterfaceRenderer.blit(g,PANEL,left,cadenceTop,230,cadenceHeight);

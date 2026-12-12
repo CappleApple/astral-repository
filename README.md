@@ -1,12 +1,12 @@
 # Astral Repository — Fabric 1.20.1
 
-A magical storage and automation network for Minecraft 1.20.1. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This is Astral Repository **1.12.2**, on branch `CappleApple/fabric-1.20.1`.
+A magical storage and automation network for Minecraft 1.20.1. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This is Astral Repository **1.13.0**, on branch `CappleApple/fabric-1.20.1`.
 
-Version 1.12.2 discovers machine recipes through shared native APIs for Industrial Foregoing, Immersive Engineering, Oritech, Create, Thermal, Ender IO, and Powah. Recipe Tomes show nearby machine conversions and byproducts. Powah requests use one real orb cycle at a time. See the [changelog](CHANGELOG.md).
+Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
 ## Installation
 
-Install `astral_repository-fabric-1.20.1-1.12.2.jar` on the client and server. Requires **Minecraft 1.20.1**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.92.12+1.20.1**, and **Java 17**. Configuration, energy, and applicable model libraries are bundled in the mod JAR.
+Install `astral_repository-1.13.0-1.20.1-fabric.jar` on the client and server. Requires **Minecraft 1.20.1**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.92.12+1.20.1**, and **Java 17**. Configuration, energy, and applicable model libraries are bundled in the mod JAR.
 
 Trinkets enables the goggles face slot; goggles also work in the normal helmet slot. Patchouli enables the Astral Field Guide. EMI adds recipe and menu integration, and Jade adds block information. These optional mods are not bundled. The explicit AE2 Fabric 1.20.1 adapter was not exercised with a complete optional storage network during these checks.
 
@@ -33,11 +33,11 @@ Run Gradle with **JDK 21**. An installed JDK 17 is also required for compilation
 .\gradlew.bat test build
 ```
 
-On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-1.20.1-1.12.2.jar`. All source sets and resources are inside this branch; no sibling checkout is required.
+On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-1.20.1-1.13.0.jar`. All source sets and resources are inside this branch; no sibling checkout is required.
 
 ## Validation
 
-Version 1.12.2 passes 224 unit tests and its normal release build. Its actual packaged client ran hidden and muted without capturing the mouse, exercising placement, Nexus packets, Recipe Tome inscription and physical autocrafting. The tested JAR's class and resource entries match the release artifact. Native machine integrations on this edition received build/source validation; installed native-mod suites were run separately on NeoForge 1.21.1 and Forge 1.20.1. Discovery audits do not establish physical execution of every recipe or support for every addon. See the [current validation record](https://github.com/CappleApple/astral-repository/blob/main/docs/validation.md). Runtime descriptions retained below document earlier release checks.
+See the [packaged gameplay checks](https://github.com/CappleApple/astral-repository/blob/main/ports/VALIDATION.md) for this edition. The checks below describe earlier builds.
 
 The 1.11.12 shader fix passed all 146 JUnit tests and 12 packaged-server regressions. A focused packaged client passed eight placed-world mineral/node visibility cases with Iris 1.7.6 and Complementary Unbound r5.9.3 enabled, disabled, re-enabled, and without Iris installed. It also checked opaque-wall occlusion, a hidden window, muted audio, and an ungrabbed mouse. Inventory and armor visuals were not separately pixel-tested by this fixture.
 
