@@ -59,6 +59,20 @@ public final class DirectRuneTransfers {
         boolean valid(){for(int i=0;i<items.size();i++)if(!items.get(i).provider.valid())return false;for(int i=0;i<fluids.size();i++)if(!fluids.get(i).valid())return false;return true;}
     }
     private final MinecraftServer server;
+    private final RuneMonitor monitors=new RuneMonitor();
+    private Map<ResourceKey,Long> readHost(RuneSurface surface){
+        Endpoint host=endpoint(new RuneLayer.Target(surface.address().position(),surface.facing()));
+        Map<ResourceKey,Long> values=new HashMap<>();
+        for(var provider:host.items){
+            provider.poll(clock);
+            if(!provider.ready)return null;
+            provider.contents.forEach((key,amount)->values.merge(key,amount,NetworkInventoryIndex::saturatingAdd));
+        }
+        for(var provider:host.fluids)if(provider.resourceType().equals(ResourceKinds.FLUID)){
+            provider.snapshot().forEach((key,amount)->values.merge(key,amount,NetworkInventoryIndex::saturatingAdd));
+        }
+        return values;
+    }
     private long clock;
     private final RuneTransitData transit;
     private final Map<UUID,Work> known=new HashMap<>();
@@ -111,8 +125,11 @@ public final class DirectRuneTransfers {
         for(int i=0;i<count;i++){
             UUID id=queue.remove();Work work=known.get(id);RuneLayer layer=work==null?null:work.layer;
             if(layer==null||work.surface.get(id)!=layer||!available.computeIfAbsent(work.surface,surface->!surface.isRemoved())){known.remove(id);fluidCursors.remove(id);continue;}
-            queue.add(id);if(layer.enabled()&&layer.mode()!=RuneLayer.Mode.FILTER)batch.add(work);
+            queue.add(id);
+            if(clock%5==0 && !layer.program().clauses().isEmpty())monitors.sample(layer,()->readHost(work.surface));
+            if(layer.operating()&&layer.mode()!=RuneLayer.Mode.FILTER)batch.add(work);
         }
+        if(clock%5==0)monitors.finish(server.getAllLevels());
         batch.sort(Comparator.comparingInt((Work w)->-w.layer.priority()));
         for(Work work:batch){RuneLayer layer=work.layer;layer.beginReport();try{transfer(work);}catch(RuntimeException failure){layer.setEnabled(false);layer.report("Provider failed; paused");}finally{layer.endReport();}}
         if(!queue.isEmpty())queue.add(queue.remove());
@@ -158,6 +175,8 @@ public final class DirectRuneTransfers {
         int due=work.schedule.due(clock,layer.cadence(),cadenceLimits);
         if(due==0)return;
         RuneLayer.Target linked=layer.nextTarget();if(linked==null){layer.report("Unlinked");return;}
+        if(!RuneMonitor.mayManage(surface.getLevel(),surface.address().position(),layer.author()) ||
+                !RuneMonitor.mayManage(surface.getLevel(),linked.position(),layer.author())){layer.report("Network access denied");return;}
         activeRoute=NetworkManager.get(server).route(surface.address().position(),linked.position(),surface.channel(),com.cappleapple.astralrepository.AstralServerConfig.wandBindingRange.get());
         if(activeRoute.isEmpty()){layer.report("No loaded relay route");return;}
         RuneLayer.Target home=new RuneLayer.Target(surface.address().position(),surface.facing());

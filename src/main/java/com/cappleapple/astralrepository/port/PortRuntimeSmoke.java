@@ -63,8 +63,8 @@ public final class PortRuntimeSmoke {
             check(restored.inventory().getAmountAsLong(0)==64&&iron.matches(restored.inventory().getStackInSlot(0)),"item component persistence");
             check(restored.tank().getFluidAmount()==1200,"fluid persistence");check(restored.energy().getEnergyStored()==6400,"energy persistence");
   var recipeIds=server.getRecipeManager().getRecipes().stream().map(recipe->recipe.id().identifier()).filter(id->id.getNamespace().equals("astral_repository")).map(net.minecraft.resources.Identifier::getPath).collect(java.util.stream.Collectors.toSet());
-  var expectedRecipes=java.util.Set.of("astral_geode","astral_nexus","attunement_wand","dimensional_attunement","moon_attunement","power_node","range_attunement","recipe_tome","relay_crystal","resonance_goggles","seed_storage_crystal","star_attunement","storage_nexus");
-  check(recipeIds.equals(expectedRecipes),"all 13 unconditional mod recipes: "+recipeIds);
+  var expectedRecipes=java.util.Set.of("astral_geode","astral_manifest","astral_nexus","builder_attunement","attunement_wand","dimensional_attunement","moon_attunement","power_node","range_attunement","recipe_tome","relay_crystal","resonance_goggles","seed_storage_crystal","star_attunement","storage_nexus");
+  check(recipeIds.equals(expectedRecipes),"all 15 unconditional mod recipes: "+recipeIds);
   var pickaxe=new net.minecraft.world.item.ItemStack(Items.DIAMOND_PICKAXE);var cluster=AstralContent.ASTRAL_CLUSTER.get().defaultBlockState();
   var drops=net.minecraft.world.level.block.Block.getDrops(cluster,level,pos,null,null,pickaxe);check(drops.size()==1&&drops.getFirst().is(AstralContent.ASTRAL_GEM.get())&&drops.getFirst().getCount()==4,"cluster pickaxe drops four gems: "+drops);
   drops=net.minecraft.world.level.block.Block.getDrops(cluster,level,pos,null,null,net.minecraft.world.item.ItemStack.EMPTY);check(drops.size()==1&&drops.getFirst().is(AstralContent.ASTRAL_GEM.get())&&drops.getFirst().getCount()==2,"cluster hand drops two gems: "+drops);
@@ -83,7 +83,7 @@ public final class PortRuntimeSmoke {
             check(NetworkManager.get(server).toggleLink(node.address(),surface.address()).success(),"persisted explicit link setup");
             com.cappleapple.astralrepository.smoke.RuneTransitSmoke.run(server);
             server.saveEverything(true,true,true);java.nio.file.Files.writeString(marker,"Saved runtime fixture for real process restart.\n");
-            AstralRepository.LOGGER.info("ASTRAL_PORT_SMOKE_PASS: registry, all 13 mod recipes, native cluster/bud loot, capabilities, transactional rollback, and block entity persistence");
+            AstralRepository.LOGGER.info("ASTRAL_PORT_SMOKE_PASS: registry, all 15 mod recipes, native cluster/bud loot, capabilities, transactional rollback, and block entity persistence");
         }catch(Throwable failure){AstralRepository.LOGGER.error("ASTRAL_PORT_SMOKE_FAIL",failure);}
         finally{server.halt(false);}
     }

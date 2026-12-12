@@ -2,12 +2,11 @@ package com.cappleapple.astralrepository.client;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /** Recessed themed field with the same inset for text rendering and cursor placement. */
-public final class AstralEditBox extends EditBox {
+public final class AstralEditBox extends FilteredEditBox {
     private static final int INSET=5;
     public AstralEditBox(Font font,int x,int y,int width,int height,Component label){
         super(font,x,y,width,height,label);setBordered(false);setTextColor(GuiText.opaque(0xd9defb));

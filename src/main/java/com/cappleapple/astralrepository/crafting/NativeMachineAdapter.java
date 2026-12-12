@@ -20,6 +20,10 @@ public final class NativeMachineAdapter implements ResourceProcessingAdapter {
         this.backend = source.backend; this.uncertain = source.uncertain; this.bindings.putAll(source.bindings); this.requestedOutputs.addAll(source.requestedOutputs);
     }
     @Override public ResourceProcessingAdapter capturePlan() { return new NativeMachineAdapter(this); }
+    @Override public OutputBounds outputBounds(String recipeId) {
+        var binding = bindings.get(recipeId);
+        return binding == null ? OutputBounds.UNKNOWN : new OutputBounds(binding.recipe().guaranteed(),binding.recipe().possible());
+    }
     @Override public void requestOutput(ResourceKey output) {
         if (!backend.usesRequestedOutputs()) return;
         if (requestedOutputs.contains(output)) return;

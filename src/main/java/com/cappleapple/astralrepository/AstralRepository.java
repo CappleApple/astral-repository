@@ -30,6 +30,7 @@ public final class AstralRepository {
         container.registerConfig(ModConfig.Type.COMMON,CompatConfig.SPEC,"astral_repository-compat.toml");
         if (net.neoforged.fml.loading.FMLEnvironment.getDist() == net.neoforged.api.distmarker.Dist.CLIENT)
             container.registerConfig(ModConfig.Type.CLIENT,AstralClientConfig.SPEC,"astral_repository-client.toml");
+        AtlasPackets.setup(bus);CraftDeskPackets.setup(bus);com.cappleapple.astralrepository.logistics.Logistics.setup(bus);
         AstralContent.setup(bus);MENUS.register(bus);NetworkPackets.setup(bus);RecipeTomePackets.setup(bus);RunePackets.setup(bus);RuneSettingsPackets.setup(bus);RunePickupPackets.setup(bus);WandPackets.setup(bus);RuneProgramming.openSettings=RuneSettingsPackets::open;
         NeoForge.EVENT_BUS.addListener(RunePackets::tick);
         NeoForge.EVENT_BUS.addListener(RuneProgramming::leftClick);
