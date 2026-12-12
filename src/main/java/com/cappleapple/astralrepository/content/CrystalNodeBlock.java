@@ -44,6 +44,13 @@ public final class CrystalNodeBlock extends BaseEntityBlock {
     public int tier() { return tier; }
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return simpleCodec(p -> new CrystalNodeBlock(p, kind, tier)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
+    @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level,pos,state,placer,stack);
+        if (kind==NodeKind.NEXUS && placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof CrystalNodeBlockEntity node) {
+            node.getPersistentData().store("AstralKeeper",net.minecraft.core.UUIDUtil.CODEC,player.getUUID());
+            node.setChanged();
+        }
+    }
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite()); }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return switch(state.getValue(FACING)){
         case DOWN->SHAPE;case UP->Block.box(2,1,2,14,16,14);

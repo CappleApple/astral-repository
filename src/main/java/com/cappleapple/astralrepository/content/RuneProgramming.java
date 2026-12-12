@@ -2,6 +2,7 @@ package com.cappleapple.astralrepository.content;
 
 import com.cappleapple.astralrepository.network.AnchorAddress;
 import com.cappleapple.astralrepository.network.NetworkManager;
+import com.cappleapple.astralrepository.network.RuneMonitor;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
@@ -103,7 +104,7 @@ public final class RuneProgramming {
 
     /** Caller must validate access first. Removing an inscription does not create an item. */
     public static boolean removeAndReturnRune(ServerPlayer player, RuneSurface surface, RuneLayer layer) {
-        if (surface.get(layer.id()) != layer) return false;
+        if (surface.get(layer.id()) != layer || !RuneMonitor.mayManage(surface.getLevel(),surface.address().position(),player.getUUID())) return false;
         if (!surface.removeLayer(layer.id())) return false;
         if (surface.layers().isEmpty()) RuneSurfaces.remove(player.level(), surface.getBlockPos(), surface.facing());
         player.containerMenu.broadcastChanges();
@@ -121,6 +122,7 @@ public final class RuneProgramming {
             // Predict consumption for the same visible cell, so blocks/buckets never use the host instead.
             return wand || clientSelection.apply(hit) >= 0;
         }
+        if(!RuneMonitor.mayManage(server,GlobalPos.of(level.dimension(),pos),player.getUUID()))return wand;
         RuneSurface surface = RuneSurfaces.get(server, pos, hit.getDirection());
         int index = surface == null ? -1 : RuneLayout.selectedIndex(RuneLayout.placed(surface), hit.getLocation());
         RuneLayer selected = index < 0 ? null : surface.layers().get(index);
@@ -163,7 +165,7 @@ public final class RuneProgramming {
             var cells=RuneLayout.placed(surface);var frame=RuneLayout.frame(level,pos,hit.getDirection());
             for(int i=0;i<surface.layers().size();i++){var old=surface.layers().get(i);if(!Double.isFinite(old.u())){var delta=cells.get(i).center().subtract(frame.center().center());old.position(delta.dot(frame.center().right()),delta.dot(frame.center().up()));}}
             var added=surface.addLayer(RuneGlyph.id(preset.mode()),preset.mode());
-            if(added!=null){added.preset(preset,server.registryAccess());added.position(placement.u(),placement.v());}
+            if(added!=null){added.author(player.getUUID());added.preset(preset,server.registryAccess());added.position(placement.u(),placement.v());}
             return true;
         }
         if (wand) {
@@ -191,6 +193,8 @@ public final class RuneProgramming {
             return;
         }
         if(first.layer()==null&&current.layer()==null&&first.address().position().dimension().equals(current.address().position().dimension()) && first.address().position().pos().distSqr(current.address().position().pos()) > Math.pow(com.cappleapple.astralrepository.AstralServerConfig.wandBindingRange.get(),2))return;
+        if(!RuneMonitor.mayManage(level,first.address().position(),player.getUUID()) ||
+               !RuneMonitor.mayManage(level,current.address().position(),player.getUUID())){cancel(wand);return;}
         if (sameEndpoint(level, first, current)) {
             cancel(wand);
             message(player, "Link selection cleared.");
@@ -207,6 +211,7 @@ public final class RuneProgramming {
             if (surface == null || surface.get(rune.layer()) == null) {
                 cancel(wand); message(player, "The selected rune no longer exists. Select it again."); return;
             }
+            surface.get(rune.layer()).author(player.getUUID());
             var result = surface.toggleTarget(rune.layer(), target.address().position(), crystal(level,target)?null:face(target));
             message(player, result.message());
             var data=wand.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();

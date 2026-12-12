@@ -2,9 +2,9 @@
 
 A magical storage and automation network: place crystals around a workshop, teach a bookshelf the products you want, and let the network find storage, route resources, and coordinate ordinary workstations.
 
-This branch builds Astral Repository **1.12.2** for **Minecraft 26.2**, **NeoForge 26.2.0.88 or newer within Minecraft 26.2**, and **Java 25**. Install the matching JAR on both the client and server. No additional mod is required.
+This branch builds Astral Repository **1.13.0** for **Minecraft 26.2**, **NeoForge 26.2.0.88 or newer within Minecraft 26.2**, and **Java 25**. Install the matching JAR on both the client and server. No additional mod is required.
 
-Version 1.12.2 discovers machine recipes through shared native APIs for Industrial Foregoing, Immersive Engineering, Oritech, Create, Thermal, Ender IO, and Powah. Recipe Tomes show nearby machine conversions and byproducts. Powah requests use one real orb cycle at a time. See the [changelog](CHANGELOG.md).
+Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
 The Nexus grid is a saved personal workspace shared by your Nexus menus. Keep a physical crafting table within coverage for autocrafting. Inscribe the exact final output in a Recipe Tome and place it in a nearby Chiseled Bookshelf. Each recipe page names its process; hovering it shows the exact recipe and type IDs. Click an empty starred Nexus entry, enter the amount, then press Enter or the craft button. Use **Block recipe** or **Allow recipe** to control an alternative without replacing the taught output. The default **Blocking Rune** excludes a container without moving its contents.
 
@@ -20,11 +20,11 @@ Use Java 25 to run the included Gradle wrapper:
 
 On Linux or macOS, use `./gradlew test build`.
 
-The installable JAR is `build/libs/astral_repository-26.2-neoforge-1.12.2.jar`.
+The installable JAR is `build/libs/astral_repository-26.2-neoforge-1.13.0.jar`.
 
 ## Source and validation
 
-Version 1.12.2 passes 230 unit tests and its normal release build. Its actual packaged client ran hidden and muted without capturing the mouse, exercising placement, Nexus packets, Recipe Tome inscription and physical autocrafting. The tested JAR's class and resource entries match the release artifact. Native machine integrations on this edition received build/source validation; installed native-mod suites were run separately on NeoForge 1.21.1 and Forge 1.20.1. Discovery audits do not establish physical execution of every recipe or support for every addon. See the [current validation record](https://github.com/CappleApple/astral-repository/blob/main/docs/validation.md). Runtime descriptions retained below document earlier release checks.
+See the [packaged gameplay checks](https://github.com/CappleApple/astral-repository/blob/main/ports/VALIDATION.md) for this edition. The checks below describe earlier builds.
 
 The Java implementation and tests are in `src/main/java` and `src/test/java`. Resources are in `src/main/resources`.
 
