@@ -15,8 +15,8 @@ public final class FabricPortSmoke implements ModInitializer {
   }
   var saved=node.saveWithFullMetadata(world.registryAccess());var restored=new CrystalNodeBlockEntity(pos,node.getBlockState());restored.setLevel(world);restored.loadWithComponents(saved,world.registryAccess());check(restored.inventory().getStackInSlot(0).getCount()==23,"item persistence");check(restored.tank().getFluidAmount()==1000,"fluid persistence");
   var recipeIds=server.getRecipeManager().getRecipes().stream().map(recipe->recipe.id()).filter(id->id.getNamespace().equals("astral_repository")).map(net.minecraft.resources.ResourceLocation::getPath).collect(java.util.stream.Collectors.toSet());
-  var expectedRecipes=java.util.Set.of("astral_geode","astral_nexus","attunement_wand","dimensional_attunement","moon_attunement","power_node","range_attunement","recipe_tome","relay_crystal","resonance_goggles","seed_storage_crystal","star_attunement","storage_nexus");
-  check(recipeIds.equals(expectedRecipes),"all 13 unconditional mod recipes: "+recipeIds);
+  var expectedRecipes=java.util.Set.of("astral_geode","astral_manifest","astral_nexus","builder_attunement","attunement_wand","dimensional_attunement","moon_attunement","power_node","range_attunement","recipe_tome","relay_crystal","resonance_goggles","seed_storage_crystal","star_attunement","storage_nexus");
+  check(recipeIds.equals(expectedRecipes),"all 15 unconditional mod recipes: "+recipeIds);
   var pickaxe=new net.minecraft.world.item.ItemStack(Items.DIAMOND_PICKAXE);var cluster=AstralContent.ASTRAL_CLUSTER.get().defaultBlockState();
   var drops=net.minecraft.world.level.block.Block.getDrops(cluster,world,pos,null,null,pickaxe);check(drops.size()==1&&drops.get(0).is(AstralContent.ASTRAL_GEM.get())&&drops.get(0).getCount()==4,"cluster pickaxe drops four gems: "+drops);
   drops=net.minecraft.world.level.block.Block.getDrops(cluster,world,pos,null,null,net.minecraft.world.item.ItemStack.EMPTY);check(drops.size()==1&&drops.get(0).is(AstralContent.ASTRAL_GEM.get())&&drops.get(0).getCount()==2,"cluster hand drops two gems: "+drops);
@@ -24,7 +24,7 @@ public final class FabricPortSmoke implements ModInitializer {
   drops=net.minecraft.world.level.block.Block.getDrops(cluster,world,pos,null,null,silk);check(drops.size()==1&&drops.get(0).is(AstralContent.ASTRAL_CLUSTER.get().asItem())&&drops.get(0).getCount()==1,"silk touch preserves cluster: "+drops);
   var bud=AstralContent.SMALL_ASTRAL_BUD.get().defaultBlockState();check(net.minecraft.world.level.block.Block.getDrops(bud,world,pos,null,null,pickaxe).isEmpty(),"bud requires silk touch");
   drops=net.minecraft.world.level.block.Block.getDrops(bud,world,pos,null,null,silk);check(drops.size()==1&&drops.get(0).is(AstralContent.SMALL_ASTRAL_BUD.get().asItem()),"silk touch preserves bud: "+drops);
-  java.nio.file.Files.writeString(java.nio.file.Path.of("port-smoke-result.txt"),"PASS: Fabric item/fluid/energy lookups, transactional commit and rollback, block entity persistence, all 13 unconditional mod recipes, silk-touch and normal cluster/bud loot.");
+  java.nio.file.Files.writeString(java.nio.file.Path.of("port-smoke-result.txt"),"PASS: Fabric item/fluid/energy lookups, transactional commit and rollback, block entity persistence, all 15 unconditional mod recipes, silk-touch and normal cluster/bud loot.");
  }catch(Throwable failure){try{java.nio.file.Files.writeString(java.nio.file.Path.of("port-smoke-result.txt"),"FAIL: "+failure);}catch(Exception ignored){}throw new RuntimeException(failure);}finally{server.halt(false);}});}
  private static void invalid(Runnable transfer){try{transfer.run();}catch(IllegalArgumentException expected){return;}throw new AssertionError("Invalid native transfer accepted");}
  private static void check(boolean pass,String what){if(!pass)throw new AssertionError(what);}

@@ -3,8 +3,11 @@ package com.cappleapple.astralrepository.client;
 import com.cappleapple.astralrepository.menu.NexusMenu;
 import com.cappleapple.astralrepository.menu.NexusViewRequests;
 import com.cappleapple.astralrepository.network.NetworkPackets;
+import com.cappleapple.astralrepository.network.AtlasPackets;
+import net.minecraft.nbt.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -25,6 +28,28 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
     private static final ResourceLocation WIDGETS = texture("nexus_widgets.png"), DYNAMIC = texture("nexus_dynamic.png");
     private static final int COLUMNS = 9, ROWS = 6, GRID_X = 10, GRID_Y = 49, JOB_Y = 181;
     private EditBox search, quantity;
+    // Keep the vanilla menu and its slot state alive while a workshop view is open.
+    private Screen workshop;
+    public void openWorkshop(Screen view){
+        workshop=view;
+        view.init(minecraft,width,height);
+    }
+    public void closeWorkshop(){
+        Screen view=workshop;
+        workshop=null;
+        if(view!=null)view.removed();
+    }
+    public static Screen activeView(){
+        Screen current=net.minecraft.client.Minecraft.getInstance().screen;
+        return current instanceof NexusScreen nexus && nexus.workshop!=null ? nexus.workshop : current;
+    }
+    @Override public void removed(){closeWorkshop();super.removed();}
+    @Override public boolean keyReleased(int key,int scan,int modifiers){
+        return workshop==null ? super.keyReleased(key,scan,modifiers) : workshop.keyReleased(key,scan,modifiers);
+    }
+    @Override public void mouseMoved(double x,double y){
+        if(workshop==null)super.mouseMoved(x,y);else workshop.mouseMoved(x,y);
+    }
     private CraftMissingScreen missingDetails;
     public void closeMissingDetails(){missingDetails=null;}
     private Button make, clearGrid;
@@ -34,6 +59,56 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
     private double storageDragOffset, jobDragOffset;
     private List<NetworkPackets.Job> lastJobs = List.of(), visibleJobs = List.of();
     private String lastSearch = "";
+    private boolean local,selectedCraftable;
+    private ListTag tabs=new ListTag();
+    private int tabCursor=-1;
+    private static final String[] TOOLS={"Constellations","Item flow & reserves","Craft preview","Astral Library","Queue & history","Supplies & couriers","Saved searches","Deposit matching","Workshop access"};
+    public void survey(CompoundTag data){
+        tabs=data.getList("Tabs",Tag.TAG_STRING);local=data.getBoolean("Local");
+        if(!data.contains("Sites")&&!data.getString("Message").isBlank())minecraft.player.displayClientMessage(Component.literal(data.getString("Message")),true);
+    }
+    void atlasRequest(String op,String name,int value,int slot){
+        PacketDistributor.sendToServer(new AtlasPackets.Query(menu.containerId,op,name,value,slot,menu.syncRevision));
+    }
+    private int toolAt(double x,double y){
+        return within(x,y,122,5,162,16)?(int)(x-leftPos-122)/18:-1;
+    }
+    private void toolbar(GuiGraphics g,int x,int y){
+        int hover=toolAt(x,y);
+        for(int i=0;i<TOOLS.length;i++){
+            if(local&&i!=6&&i!=7)continue;
+            int u=leftPos+122+i*18,v=topPos+5;
+            if(i==hover){
+                g.fillGradient(u,v,u+17,v+16,0xff343466,0xff243257);
+                g.fill(u+1,v+15,u+16,v+16,0xff81f3e2);
+            }
+        }
+        var ink=new SkyInk(g);
+        for(int i=0;i<TOOLS.length;i++){
+            if(local&&i!=6&&i!=7)continue;
+            ink.sigil(i,leftPos+130+18*i,topPos+13,hover==i?0xffffffff:i==0?0xff74ebdf:i==5?0xffffd18c:i==6&&tabs.contains(StringTag.valueOf(lastSearch))?0xffffdf92:0xffbcbff6,minecraft.level==null?0:minecraft.level.getGameTime()*.03);
+        }
+        g.flush();
+    }
+    private void activate(int tool,int button){
+        if(local&&tool!=6&&tool!=7)return;
+        switch(tool){
+            case 0,1,8 -> openAtlas(tool==8?2:tool,-1);
+            case 2,3,4 -> CraftDeskScreen.open(this,selected,Math.max(1,requestedAmount()),tool-2);
+            case 5 -> com.cappleapple.astralrepository.logistics.LogisticsScreen.open(this,menu,selected);
+            case 6 -> {
+                if(button==1&&!lastSearch.isBlank())atlasRequest("tab",lastSearch,0,-1);
+                else if(!tabs.isEmpty()){
+                    tabCursor=Math.floorMod(tabCursor+1,tabs.size()+1);
+                    search.setValue(tabCursor==tabs.size()?"":tabs.getString(tabCursor));
+                }
+            }
+            case 7 -> atlasRequest("deposit","",0,-1);
+        }
+    }
+    public void openAtlas(int page,int index){
+        openWorkshop(new AtlasScreen(this,page,index));
+    }
     private final NexusViewRequests viewRequests = new NexusViewRequests();
 
     public NexusScreen(NexusMenu menu, Inventory inventory, Component title) {
@@ -44,6 +119,7 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
     private static ResourceLocation texture(String name) { return ResourceLocation.fromNamespaceAndPath("astral_repository", "textures/gui/" + name); }
     @Override protected void init() {
         super.init();
+        if(workshop!=null)workshop.resize(minecraft,width,height);
         search = new EditBox(font, leftPos + 14, topPos + 32, 166, 12, Component.literal("Search storage"));
         search.setBordered(false); search.setMaxLength(128); search.setHint(Component.literal("Search"));
         search.setTextColor(0xFFFFFF); search.setCanLoseFocus(true); search.setValue(lastSearch);
@@ -64,10 +140,11 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
                 sprite(g, getX() + 2, getY() + 2, 0, 96, 12, 12);
             }
         });
-        setFocused(null); search.setFocused(false); quantity.setFocused(false); updateControls(); query();
+        setFocused(null); search.setFocused(false); quantity.setFocused(false); updateControls(); query();atlasRequest("hello","",0,-1);
     }
     @Override protected void containerTick() {
         super.containerTick();
+        if(workshop!=null)workshop.tick();
         if (searchCooldown > 0 && --searchCooldown == 0) query();
         updateControls();
     }
@@ -82,11 +159,11 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
     }
     private void requestCraft() {
         int amount = requestedAmount();
-        if (!selected.isEmpty() && amount > 0) send(NetworkPackets.CRAFT, selected, amount);
+        if (!selected.isEmpty() && selectedCraftable && amount > 0) send(NetworkPackets.CRAFT, selected, amount);
     }
     private void updateControls() {
         if (make == null) return;
-        make.active = !selected.isEmpty() && requestedAmount() > 0;
+        make.active = !selected.isEmpty() && requestedAmount() > 0 && selectedCraftable;
         if (clearGrid != null) clearGrid.active = !menu.grid.isEmpty();
         quantity.setTextColor(requestedAmount() > 0 ? 0xFFFFFF : 0xFF9999);
         if (lastJobs != menu.jobs) {
@@ -142,9 +219,12 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         jobOffset = travel <= 0 ? 0 : Math.clamp((int)Math.round((y - topPos - JOB_Y - jobDragOffset) / travel * maximum), 0, maximum);
     }
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if(workshop!=null){workshop.mouseClicked(mouseX,mouseY,button);return true;}
         if(missingDetails!=null){closeMissingDetails();return true;}
         if(button==0)for(int i=0;i<3&&jobOffset+i<visibleJobs.size();i++){var job=visibleJobs.get(jobOffset+i);if(!job.missing().isEmpty()&&within(mouseX,mouseY,207,JOB_Y+i*24,82,22)){missingDetails=new CraftMissingScreen(this,menu,job.id());missingDetails.init(minecraft,width,height);return true;}}
 
+        int tool=toolAt(mouseX,mouseY);
+        if(tool>=0){activate(tool,button);return true;}
         boolean inSearch = search.isMouseOver(mouseX, mouseY);
         if (!inSearch) { search.setFocused(false); if (getFocused() == search) setFocused(null); }
         if (!quantity.isMouseOver(mouseX, mouseY)) { quantity.setFocused(false); if (getFocused() == quantity) setFocused(null); }
@@ -184,7 +264,15 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         if (index >= 0 && button >= 0 && button <= 2) {
             storageClickButton = button;
             var entry = index < menu.entries.size() ? menu.entries.get(index) : null;
-            if (entry != null && entry.craftable()) { selected = entry.stack().copyWithCount(1); updateControls(); }
+            if(entry!=null&&menu.getCarried().isEmpty()&&hasControlDown()){
+                if(button==1)atlasRequest("pin","",0,index);
+                else if(!local){
+                    selected=entry.stack().copyWithCount(1);selectedCraftable=entry.craftable();
+                    if(hasShiftDown())activate(5,0);else openAtlas(0,index);
+                }
+                return true;
+            }
+            if (entry != null && entry.craftable()) { selected = entry.stack().copyWithCount(1); selectedCraftable=true;updateControls(); }
             var action = NexusEntryInput.action(button, hasShiftDown(), !menu.getCarried().isEmpty(),
                     entry != null && entry.craftable(), entry == null ? 0 : entry.count());
             switch (action) {
@@ -203,16 +291,19 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if(workshop!=null){workshop.mouseReleased(x,y,button);return true;}
         if (button == 0 && (draggingStorage || draggingJobs)) { draggingStorage = draggingJobs = false; return true; }
         if (button == storageClickButton) { storageClickButton = -1; return true; }
         return super.mouseReleased(x, y, button);
     }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if(workshop!=null){workshop.mouseDragged(x,y,button,dx,dy);return true;}
         if (draggingStorage) { dragStorage(y); return true; }
         if (draggingJobs) { dragJobs(y); return true; }
         return super.mouseDragged(x, y, button, dx, dy);
     }
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if(workshop!=null){workshop.mouseScrolled(x,y,dx,dy);return true;}
         if(missingDetails!=null)return missingDetails.mouseScrolled(x,y,dx,dy);
         if (dy == 0) return super.mouseScrolled(x, y, dx, dy);
         if (NumericScroll.adjust(quantity,x,y,dy,1,4096,false)) { updateControls(); return true; }
@@ -221,6 +312,7 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         return super.mouseScrolled(x, y, dx, dy);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if(workshop!=null){workshop.keyPressed(key,scan,modifiers);return true;}
         if(missingDetails!=null){if(key==256)closeMissingDetails();return true;}
         if (search.isFocused() && key != 256) return search.keyPressed(key, scan, modifiers);
         if (quantity.isFocused() && key != 256) {
@@ -232,6 +324,7 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         return super.keyPressed(key, scan, modifiers);
     }
     @Override public boolean charTyped(char ch, int modifiers) {
+        if(workshop!=null){workshop.charTyped(ch,modifiers);return true;}
         if (search.isFocused()) return search.charTyped(ch, modifiers);
         if (quantity.isFocused()) return quantity.charTyped(ch, modifiers);
         return super.charTyped(ch, modifiers);
@@ -266,6 +359,12 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
                 if (!selected.isEmpty() && ItemStack.isSameItemSameComponents(selected, entry.stack())) translucentSprite(g, x, y, 18, 0, 18, 18);
                 g.renderItem(entry.stack(), x + 1, y + 1);
                 g.pose().pushPose(); g.pose().translate(0, 0, 200);
+                if(entry.pinned()){
+                    g.fill(x+1,y+1,x+6,y+7,0xe2312044);
+                    g.fill(x+2,y+1,x+5,y+5,0xffffd58c);
+                    g.fill(x+2,y+5,x+3,y+6,0xffffd58c);g.fill(x+4,y+5,x+5,y+6,0xffffd58c);
+                    if(entry.count()==0)g.drawString(font,"0",x+12,y+10,0xffc0bbdd,true);
+                }
                 if (entry.craftable()) sprite(g, x + 10, y + 1, 112, 72, 8, 8);
                 if (entry.count() > 0) {
                     String count = shortCount(entry.count());
@@ -312,7 +411,7 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
     @Override protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
         AstralInterfaceRenderer.blit(g, BACKGROUND, leftPos, topPos, imageWidth, imageHeight);
         g.blit(CONTROLS, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
-        renderEntries(g, mouseX, mouseY); renderJobs(g, mouseX, mouseY);
+        toolbar(g,mouseX,mouseY); renderEntries(g, mouseX, mouseY); renderJobs(g, mouseX, mouseY);
         for (Slot slot : menu.slots) {
             if (slot.isActive() && slot.isHighlightable() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
                 translucentSprite(g, leftPos + slot.x, topPos + slot.y, 0, 0, 16, 16);
@@ -337,12 +436,32 @@ public final class NexusScreen extends AbstractContainerScreen<NexusMenu> {
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xD9DEFB, false);
     }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        if(workshop!=null){
+            workshop.renderWithTooltip(g,mouseX,mouseY,partial);
+            return;
+        }
         updateControls(); super.render(g, mouseX, mouseY, partial); if(missingDetails!=null){g.pose().pushPose();g.pose().translate(0,0,500);missingDetails.render(g,mouseX,mouseY,partial);g.pose().popPose();return;} renderTooltip(g, mouseX, mouseY);
+        int tool=toolAt(mouseX,mouseY);
+        if(tool>=0&&(!local||tool==6||tool==7)){
+            var tip=new ArrayList<Component>();tip.add(Component.literal(TOOLS[tool]));
+            if(tool==6){
+                tip.add(Component.literal("Right-click to save or remove a search"));
+                tip.add(Component.literal("Click to cycle saved searches"));
+                for(var tab:tabs)tip.add(Component.literal("  "+tab.getAsString()).withStyle(net.minecraft.ChatFormatting.AQUA));
+            }
+            if(tool==7)tip.add(Component.literal("Leaves your hotbar alone"));
+            if(tool==1||tool==0)tip.add(Component.literal("Ctrl-click an item to locate it"));
+            if(tool==5)tip.add(Component.literal("Ctrl-Shift-click an item to supply it"));
+            g.renderComponentTooltip(font,tip,mouseX,mouseY);
+        }
         if (within(mouseX, mouseY, 286, 30, 16, 16)) g.renderTooltip(font, Component.literal("Clear crafting grid"), mouseX, mouseY);
         int index = entryAt(mouseX, mouseY);
         if (index >= 0 && index < menu.entries.size() && menu.getCarried().isEmpty()) {
             var entry = menu.entries.get(index);
             List<Component> tooltip = new ArrayList<>(getTooltipFromItem(minecraft, entry.stack()));
+            tooltip.add(Component.literal(entry.pinned()?"Pinned   •   Ctrl-right-click to unpin":"Ctrl-right-click to pin").withStyle(net.minecraft.ChatFormatting.GRAY));
+            if(!local)tooltip.add(Component.literal("Ctrl-click to locate").withStyle(net.minecraft.ChatFormatting.AQUA));
+            if(entry.pinned()&&entry.count()==0&&!entry.craftable())tooltip.add(Component.literal("Out of stock").withStyle(net.minecraft.ChatFormatting.GOLD));
             if (entry.count() > 1) tooltip.add(Component.literal(Long.toString(entry.count())));
             if (entry.craftable()) {
                 tooltip.add(Component.literal(entry.count() == 0 ? "Click to choose craft quantity" : "Middle-click to choose craft quantity"));
