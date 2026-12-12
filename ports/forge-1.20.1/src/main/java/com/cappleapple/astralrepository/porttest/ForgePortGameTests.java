@@ -3,18 +3,24 @@ package com.cappleapple.astralrepository.porttest;
 import com.cappleapple.astralrepository.api.ItemKey;
 import com.cappleapple.astralrepository.compat.CompatibilityRegistry;
 import com.cappleapple.astralrepository.content.*;
+import com.cappleapple.astralrepository.crafting.CraftingService;
 import com.cappleapple.astralrepository.network.NetworkPackets;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -23,6 +29,38 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("astral_repository")
 @PrefixGameTestTemplate(false)
 public final class ForgePortGameTests {
+    @GameTest(templateNamespace="astral_repository",template="empty_workshop")
+    public static void craftingAlertsSurviveRespawn(GameTestHelper h){
+        var profile=new GameProfile(UUID.randomUUID(),"forge-alerts");
+        var player=new FakePlayer(h.getLevel(),profile);
+        h.assertTrue(!CraftingService.alerts(player),"New players start with crafting alerts off");
+        CraftingService.toggleAlerts(player);
+        var respawned=new FakePlayer(h.getLevel(),profile);
+        respawned.restoreFrom(player,false);
+        h.assertTrue(CraftingService.alerts(respawned),"Crafting alerts stay enabled after death");
+
+        CraftingService.toggleAlerts(respawned);
+        var next=new FakePlayer(h.getLevel(),profile);
+        next.restoreFrom(respawned,false);
+        h.assertTrue(!CraftingService.alerts(next),"Turning off crafting alerts survives another death");
+        h.succeed();
+    }
+    @GameTest(templateNamespace="astral_repository",template="empty_workshop")
+    public static void legacyCraftingAlertsSurviveFirstDeath(GameTestHelper h){
+        var profile=new GameProfile(UUID.randomUUID(),"legacy-alerts");
+        var legacy=new FakePlayer(h.getLevel(),profile);
+        var saved=new CompoundTag();
+        saved.putString("other_setting","keep");
+        legacy.getPersistentData().put(Player.PERSISTED_NBT_TAG,saved);
+        legacy.getPersistentData().putBoolean("astral_repository.craftAlerts",true);
+        // A returning player can die before opening the workshop after updating.
+        var respawned=new FakePlayer(h.getLevel(),profile);
+        respawned.restoreFrom(legacy,false);
+        h.assertTrue(CraftingService.alerts(respawned),"A 1.13.0 alert preference survives the first death");
+        h.assertTrue("keep".equals(respawned.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getString("other_setting")),
+                "Respawning preserves other persisted player settings");
+        h.succeed();
+    }
     @GameTest(templateNamespace="astral_repository",template="empty_workshop")
     public static void forgeCapabilityInvalidation(GameTestHelper h){
         var local=new BlockPos(1,1,1);h.setBlock(local,Blocks.CHEST);

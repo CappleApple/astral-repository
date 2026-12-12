@@ -2,6 +2,7 @@ package com.cappleapple.astralrepository;
 
 import com.cappleapple.astralrepository.compat.*;
 import com.cappleapple.astralrepository.content.*;
+import com.cappleapple.astralrepository.crafting.CraftingService;
 import com.cappleapple.astralrepository.menu.NexusMenu;
 import com.cappleapple.astralrepository.network.*;
 import com.mojang.logging.LogUtils;
@@ -37,6 +38,7 @@ public final class AstralRepository {
         AtlasPackets.setup(bus);CraftDeskPackets.setup(bus);com.cappleapple.astralrepository.logistics.Logistics.setup(bus);RuneProgramming.openSettings=RuneSettingsPackets::open;
         MinecraftForge.EVENT_BUS.addListener(RunePackets::tick);
         MinecraftForge.EVENT_BUS.addListener(RuneProgramming::leftClick);
+        MinecraftForge.EVENT_BUS.addListener(CraftingService::copyCraftingAlerts);
         ContentHooks.openNexus=NetworkManager::open;ContentHooks.remoteUse=NetworkManager::remote;ContentHooks.topologyChanged=NetworkManager::changed;ContentHooks.capacityCost=CapacityCosts::unitCost;ContentHooks.capacityCostExact=CapacityCosts::exactCost;
         MinecraftForge.EVENT_BUS.addListener(NetworkManager::tick);
         MinecraftForge.EVENT_BUS.addListener(com.cappleapple.astralrepository.command.AstralCommands::register);

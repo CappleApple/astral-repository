@@ -1,6 +1,6 @@
 # Astral Repository ports
 
-Astral Repository is available for the eight Minecraft and loader combinations below. The original Minecraft 1.21.1 NeoForge edition remains at the repository root. All editions are version 1.13.0.
+Astral Repository is available for the eight Minecraft and loader combinations below. The original Minecraft 1.21.1 NeoForge edition remains at the repository root. Forge 1.20.1 builds version 1.13.1. The other editions build 1.13.0.
 
 ## Installation
 

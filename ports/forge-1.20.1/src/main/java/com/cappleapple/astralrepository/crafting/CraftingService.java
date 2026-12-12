@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import org.slf4j.Logger;
 import java.util.*;
 
@@ -460,6 +461,15 @@ public final class CraftingService {
     }
     public static boolean alerts(ServerPlayer player) { return player.getPersistentData().getBoolean(ALERTS); }
     public static void toggleAlerts(ServerPlayer player) { player.getPersistentData().putBoolean(ALERTS, !alerts(player)); }
+
+    // The 1.13.0 save key lives outside Forge's automatically copied PlayerPersisted tag.
+    public static void copyCraftingAlerts(PlayerEvent.Clone event) {
+        if (event.getOriginal() instanceof ServerPlayer original && event.getEntity() instanceof ServerPlayer replacement
+                && original.getPersistentData().contains(ALERTS)) {
+            replacement.getPersistentData().putBoolean(ALERTS, alerts(original));
+        }
+    }
+
     private <T> List<T> ordered(Map<UUID,T> group) {
         if (group.isEmpty()) return List.of();
         return queue.stream().map(group::get).filter(Objects::nonNull).toList();
