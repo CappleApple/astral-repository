@@ -14,6 +14,8 @@ To extend the workshop, place Relay Crystals within range and line of sight of a
 
 ## Storage Nexus controls
 
+On NeoForge 1.21.1, the toolbar opens [Constellations and access settings](constellations.md), [craft previews, the library and orders](craft-desk.md), and [Supplies and couriers](supplies.md). Ctrl-click a storage entry to locate it. Ctrl-right-click to pin it.
+
 The Storage Nexus combines storage, manual crafting, and autocrafting. Storage appears in nine columns and six visible rows. The scrollbar appears when more than six rows match the search; its thumb scales with the visible portion of the list, with a 16-pixel minimum. The mouse wheel and scrollbar move through one continuous list.
 
 | Interaction | Result |
@@ -37,7 +39,7 @@ Deposits and withdrawals complete immediately by default. Pack settings can defe
 
 Manual refill preserves the original ingredient identity, including item components such as names. It returns container remainders, such as empty buckets, to storage before refilling that slot; a remainder that storage rejects stays in the grid. Shift-crafting stops when ingredients run out, the output changes, or the next complete recipe output would exceed a normal stack or available inventory space. It does not drop a partial-fit result.
 
-The hammer button stays disabled until you select a taught output and enter a valid amount. Finished products return to network storage. Requests appear at the lower right immediately as **Calculating**. Cached recipe searches and dependency planning run off-thread against snapshots; the server rechecks reservations before taking ingredients. Missing jobs show ingredient icons and counts. Click one to open a scrollable shortage grid; a **#** marks a recipe tag, whose ID appears on hover. Supplying matching stock recalculates the same job automatically. Queued and running jobs show requested amounts and progress. Finished, cancelled, and failed jobs leave the list. Only occupied rows are shown, and the entire list disappears when no work remains. Its scrollbar appears above three jobs; scroll that list independently when it fills. Hover the error icon for any displayed failure details. Crafting updates stay in the Nexus instead of posting chat messages.
+The hammer button stays disabled until you select a taught output and enter a valid amount. Finished products return to network storage. Requests appear at the lower right immediately as **Calculating**. Cached recipe searches and dependency planning run off-thread against snapshots; the server rechecks reservations before taking ingredients. Missing jobs show ingredient icons and counts. Click one to open a scrollable shortage grid; a **#** marks a recipe tag, whose ID appears on hover. Supplying matching stock recalculates the same job automatically. Queued and running jobs show requested amounts and progress. Finished, cancelled, and failed jobs leave the list. Only occupied rows are shown, and the entire list disappears when no work remains. Its scrollbar appears above three jobs; scroll that list independently when it fills. Hover the error icon for any displayed failure details. Enable **Alerts** in Orders to show completion notices above the hotbar.
 
 Search supports item names and IDs, `@mod` namespaces, and `#tag` identifiers. Click search to focus it. Right-click inside clears it; clicking outside removes focus. `Ctrl+A` selects its text. Once search loses focus, normal inventory keybinds work again.
 
@@ -68,7 +70,7 @@ Every linked crystal provides discovery coverage. Opening a Storage Crystal show
 
 ## Make and place runes
 
-Right-click the wand in air to open your personal library. Shift-right-click a Push/Pull rune, container, or crystal to select a binding endpoint, even with a placement preset selected. The library shows existing presets and one **+** tile. Left-click a preset to select it, right-click to edit it, or click **+** to create one. Defaults include **Push**, **Pull**, **Filter**, and the red X **Blocking Rune**. Existing preset folders receive `blocking.json` if it is absent. The editor has **Duplicate** and **Delete preset** controls. All wands use the same personal library.
+Right-click the wand in air to open your personal library. Shift-right-click a Push/Pull rune, container, or crystal to select a binding endpoint, even with a placement preset selected. The library shows existing presets and one **+** tile. Left-click a preset to select it, right-click to edit it, or click **+** to create one. Defaults include **Push**, **Pull**, **Filter**, the red X **Blocking Rune**, **Stockkeeping Rune**, **Projection Rune** and **Signal Rune**. See [Rune logic and projections](rune-programs.md) for conditions and copying. Existing preset folders receive `blocking.json` if it is absent. The editor has **Duplicate** and **Delete preset** controls. All wands use the same personal library.
 
 The Artwork tab edits a pixel canvas (32 by 32 by default). Drag to paint; right-drag erases. Choose a swatch or open **Color** for a hue/saturation wheel, brightness slider, and exact six-digit hex input. Artwork retains full RGB colors; older indexed designs still load. Placed artwork is emissive. Ctrl+Z undoes a canvas stroke. Search for an item and click its icon to add a separate layer. Drag that layer to move it, scroll to rotate, or Shift-scroll to resize. The numeric fields also set position, size, and rotation. Up to eight item layers are saved separately from the paint.
 
@@ -94,7 +96,7 @@ Each glyph has its own targets, filters, stock limits, priority, and enabled sta
 
 Right-click a placed glyph with any item or an empty hand to open its settings. Opening the interface does not change its filters or consume the held item. Even a wand set to place a preset opens an existing glyph. Shift-right-click with the wand selects that rune's targets instead.
 
-Shift-click an inventory item or drop an EMI/JEI ingredient onto the translucent filter area. Ordinary clicks pick up and place items; clicking the filter area with a carried stack copies its filter without consuming the stack. Filled containers select their fluid without consuming the container. **Clear filter** removes its rules and match modes while preserving targets and stock limits. An ordinary empty filter accepts all items and fluids. The Blocking Rune uses an explicit empty whitelist and rejects everything until you add an allowed entry or disable it.
+Shift-click an inventory item or drop an EMI/JEI ingredient onto the translucent filter area. Ordinary clicks pick up and place items; clicking the filter area with a carried stack copies its filter without consuming the stack. Filled containers select their fluid without consuming the container. Right-click a filter entry to remove it. Removing the last entry preserves targets and stock limits. An ordinary empty filter accepts all items and fluids. The Blocking Rune uses an explicit empty whitelist and rejects everything until you add an allowed entry or disable it.
 
 **Shift-left-click** a glyph with anything to remove just that rune. The host container remains intact, and inventory space is irrelevant. Hold-clicking removes one glyph; release before removing another.
 
@@ -112,7 +114,7 @@ The panel edits only the selected rune. Placement and linking remain in the worl
 
 The player inventory sits below the controls. Clicking an item copies its identity; it does not pick up or consume the stack. BNS supplies its scrolling inventory and sidebar when installed, with the same astral background used by the Nexus. EMI and JEI can drop item or fluid ingredients into the grid. Their integration is optional.
 
-Filters loaded from presets may also contain tags, namespaces, and per-rule exclusions. These remain supported; the editor has no text-search picker.
+Use the spyglass on a placed rune to search the [filter catalogue](rune-programs.md#configure-a-placed-rune) by name, ID, `#tag` or `@mod`. Right-click a result to add an exclusion.
 
 Right-click a filter icon to remove it. Left-click a captured item filter to toggle exact components, such as its custom name or enchantments. An **=** marker identifies exact matching. Adding from inventory captures that stack; an EMI/JEI item rule captures a matching held item when available. If no sample was captured, hold a matching item when enabling exact matching.
 

@@ -1,4 +1,6 @@
 {
+  "item.astral_repository.astral_manifest": "Astral Manifest",
+  "item.astral_repository.builder_attunement": "Builder's Attunement",
   "itemGroup.astral_repository": "Astral Repository",
   "block.astral_repository.storage_nexus": "Storage Nexus",
   "block.astral_repository.relay_crystal": "Relay Crystal",

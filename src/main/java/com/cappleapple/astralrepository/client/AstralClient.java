@@ -15,6 +15,13 @@ public final class AstralClient {
     @SubscribeEvent public static void tooltips(RegisterClientTooltipComponentFactoriesEvent event){event.register(RecipeTomeItem.OutputTooltip.class,TomeOutputTooltip::new);}
     @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){
         RunePickupClient.setup();
+        CraftDeskScreen.setup();
+        com.cappleapple.astralrepository.logistics.LogisticsScreen.setup();
+        com.cappleapple.astralrepository.network.AtlasPackets.receiver=packet->{
+            var current=Minecraft.getInstance().screen;
+            if(current instanceof NexusScreen nexus)nexus.survey(packet.data());
+            else if(current instanceof AtlasScreen sky)sky.receive(packet.data());
+        };
         com.cappleapple.astralrepository.network.BindingPreviewPackets.receiver=BindingPreviewRenderer::update;
         com.cappleapple.astralrepository.network.RunePackets.artReceiver=RuneDesignRenderer::receive;
         com.cappleapple.astralrepository.network.WandPackets.receiver=WandScreen::receive;

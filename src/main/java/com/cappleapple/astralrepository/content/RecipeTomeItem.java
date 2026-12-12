@@ -29,6 +29,17 @@ public final class RecipeTomeItem extends Item {
     public static ItemStack product(ItemStack tome, HolderLookup.Provider registries) {
         return ItemStack.parseOptional(registries, tome.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound("Output"));
     }
+    public static String preferredRecipe(ItemStack tome) {
+        var data = tome.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return data.getBoolean("PreferRecipe") ? data.getString("Recipe") : "";
+    }
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        var data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!data.getString("Collection").isBlank())
+            lines.add(Component.literal(data.getString("Collection")).withColor(0xb4b9ff));
+        if (data.getBoolean("PreferRecipe"))
+            lines.add(Component.literal("Preferred recipe").withColor(0xffd08a));
+    }
     /** Recipe IDs excluded from every path to this tome's taught output. */
     public static java.util.Set<String> excludedRecipes(ItemStack tome) {
         var rules = tome.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound("ExcludedRecipes");

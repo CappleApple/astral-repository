@@ -4,6 +4,19 @@ A magical storage and automation network for Minecraft 1.21.1. Place crystals ar
 
 Transfers follow the shortest loaded route with clear line of sight, travelling directly when in range or hopping through relays. Transparent blocks pass the connection; opaque shapes block it. Crafting uses actual storage and processor endpoints. Nexus inventory access completes immediately by default; automatic transfers use a 20-tick cadence. `instantPlayerInteractions=true` and `instantAutomaticLogistics=false` control those timings independently.
 
+## Workshop controls in 1.13.0
+
+The new controls are in the Minecraft 1.21.1 NeoForge edition. Open a Storage Nexus and Ctrl-click an item to see which containers hold it. The toolbar above the search field opens the other workshop views.
+
+![The Constellations map locating copper in two stores](docs/images/constellations.png)
+
+| Guide | What you can do |
+| --- | --- |
+| [Constellations](docs/constellations.md) | Follow item routes, check relay dependencies, inspect transfer rates, protect stock and manage access. |
+| [Astral Workshop](docs/craft-desk.md) | Preview ingredients and surplus, order up to a total, find a tome and prioritize a job. |
+| [Supplies and couriers](docs/supplies.md) | Maintain stock, fill a construction manifest, resupply a hotbar and dispatch couriers. |
+| [Rune logic and projections](docs/rune-programs.md) | Set conditions on a glyph, project readings over a container and send redstone signals. |
+
 ## Features
 
 - A textured Storage Nexus interface with a continuously scrolling 9-column, 6-row storage view, normal cursor transfers, search, and autocrafting jobs with individual cancellation.
@@ -47,7 +60,7 @@ Requires Minecraft **1.21.1**, **NeoForge 21.1.244 or newer**, and **Java 21**. 
 
 **Patchouli 1.21.1-93 or newer for NeoForge is optional.** Install it on both sides to add the `astral_repository:field_guide` item and its crafting recipe.
 
-Put `astral_repository-1.12.2.jar` in the instance's `mods` directory. Optional integrations have specific access points and limits; see [Compatibility](docs/compatibility.md) and the [validation record](docs/validation.md).
+Put `astral_repository-1.13.0.jar` in the instance's `mods` directory. Optional integrations have specific access points and limits; see [Compatibility](docs/compatibility.md) and the [validation record](docs/validation.md).
 
 ## Start a workshop
 
@@ -72,16 +85,19 @@ With Java 21 available, run on Windows:
 .\gradlew.bat test build
 ```
 
-The mod JAR is written to `build/libs/astral_repository-1.12.2.jar`.
+The mod JAR is written to `build/libs/astral_repository-1.13.0.jar`.
 
 ```powershell
 .\gradlew.bat runGameTestServer
 .\gradlew.bat runClientSmoke
+.\gradlew.bat runClientSmoke -PatlasOnly
 ```
 
 GameTests exercise real block and network behavior. The client smoke run creates a temporary flat workshop for storage, crafting, rune, and material checks. Screenshots and its result are written under `build/client-smoke/`.
 
-Add `-PpatchouliTest` to either test command to load Patchouli and validate the guide item, recipe, and book screens. The base profile runs without Patchouli; `-PcompatTest` includes it with the local integration-test mods.
+Use `-PatlasOnly` for the workshop screens, a manifest dispatch, a plan from physical shelves and an in-world signal check. This run writes screenshots to `build/client-smoke/atlas/`.
+
+Add `-PpatchouliTest` to the standard test commands to load Patchouli and validate the guide item, recipe, and book screens. The base profile runs without Patchouli; `-PcompatTest` includes it with the local integration-test mods.
 
 Development `runClient` and `runClientSmoke` sessions set `astral_repository.testClient=true`: audio is muted and operating-system mouse capture is disabled. Normal installed clients do not enable that setting.
 

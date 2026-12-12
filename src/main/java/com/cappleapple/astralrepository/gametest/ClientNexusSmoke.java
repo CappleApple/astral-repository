@@ -28,6 +28,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import java.nio.file.*;
+import java.util.List;
 import java.util.function.Consumer;
 
 @EventBusSubscriber(modid=AstralRepository.MOD_ID,value=Dist.CLIENT)
@@ -86,7 +87,64 @@ public final class ClientNexusSmoke {
                     return;
                 }
                 if(Boolean.getBoolean("astral_repository.guideOnly")){MaterialGeometrySmoke.verify();next(60);}else server(3,p->NetworkManager.open(p,GlobalPos.of(p.level().dimension(),NEXUS)));
-            } else if(phase==3&&mc.screen instanceof NexusScreen screen&&ticks>25){
+            } else if(phase==201&&!pending&&ticks>0&&ticks%11==0&&ticks<=130){
+                int sample=ticks/11;
+                var server=mc.getSingleplayerServer();
+                server.execute(()->{
+                    var pos=GlobalPos.of(server.overworld().dimension(),NEXUS);
+                    var network=NetworkManager.get(server).networkAt(pos);
+                    if(network!=null){
+                        network.insertAt(new ItemStack(Items.COPPER_INGOT,2+sample*7%11),pos);
+                        network.extractAt(new com.cappleapple.astralrepository.api.ItemKey(new ItemStack(Items.COPPER_INGOT)),1+sample%6,pos);
+                    }
+                });
+            } else if(phase==201&&mc.screen instanceof NexusScreen screen&&ticks>130){
+                int index=0;
+                for(int i=0;i<screen.getMenu().entries.size();i++)if(screen.getMenu().entries.get(i).stack().is(Items.COPPER_INGOT))index=i;
+                screen.openAtlas(0,index);next(202);
+            } else if(phase==202&&mc.screen instanceof AtlasScreen sky&&sky.ready()&&ticks>16){
+                check(sky.siteCount()>=5,"Missing survey sites");
+                screenshot("atlas/constellations.png");
+                check(sky.mouseScrolled(sky.width/3.0,sky.height/2.0,0,-5),"Map did not accept zoom");
+                next(214);
+            } else if(phase==214&&mc.screen instanceof AtlasScreen sky&&ticks>5){
+                screenshot("atlas/constellations-compact.png");
+                sky.mouseScrolled(sky.width/3.0,sky.height/2.0,0,5);
+                sky.showTab(1);next(203);
+            } else if(phase==203&&mc.screen instanceof AtlasScreen sky&&ticks>10){
+                screenshot("atlas/flow.png");sky.showTab(2);next(204);
+            } else if(phase==204&&mc.screen instanceof AtlasScreen sky&&ticks>10){
+                screenshot("atlas/access.png");sky.onClose();next(205);
+            } else if(phase==205&&mc.screen instanceof NexusScreen screen&&ticks>10){
+                com.cappleapple.astralrepository.logistics.LogisticsScreen.open(screen,screen.getMenu(),new ItemStack(Items.COPPER_INGOT));next(206);
+            } else if(phase>=206&&phase<=210&&mc.screen instanceof com.cappleapple.astralrepository.logistics.LogisticsScreen supplies&&ticks>12){
+                screenshot("atlas/"+List.of("stock","manifest","builder","loadouts","courier").get(phase-206)+".png");
+                if(phase<210)supplies.showTab(phase-205);else supplies.onClose();
+                next(phase+1);
+            } else if(phase==211){
+                if(CourierGallerySmoke.tick())next(213);
+            } else if(phase==213){
+                if(CraftGallerySmoke.tick())next(212);
+            } else if(phase==212){
+                if(RuneGallerySmoke.tick()){
+                    Files.writeString(OUT.resolve("result.txt"),"PASS: Constellations, logistics, shelf preview and rune gallery.\n");
+                    done=true;mc.stop();
+                }
+            } else if(phase==3&&mc.screen instanceof NexusScreen screen&&ticks>25&&!pending){
+                if(Boolean.getBoolean("astral_repository.atlasOnly")){
+                    Files.createDirectories(OUT.resolve("atlas"));
+                    screenshot("atlas/nexus.png");
+                    server(201,p->{
+                        var network=NetworkManager.get(p.server).networkAt(GlobalPos.of(p.level().dimension(),NEXUS));
+                        var pos=GlobalPos.of(p.level().dimension(),NEXUS);
+                        for(var item:List.of(Items.COPPER_INGOT,Items.GOLD_INGOT,Items.QUARTZ,Items.IRON_INGOT)){
+                            check(network.insertAt(new ItemStack(item,12),pos).isEmpty(),"Fixture deposit rejected");
+                            network.extractAt(new com.cappleapple.astralrepository.api.ItemKey(new ItemStack(item)),5,pos);
+                        }
+                        p.getInventory().setItem(10,new ItemStack(AstralContent.ASTRAL_MANIFEST.get()));
+
+                    });return;
+                }
                 NexusPresentationSmoke.verify(screen);
                 if(Boolean.getBoolean("astral_repository.bundledTest")){
                     BundledTabSmoke.verify(screen);screenshot("nexus_bundled.png");
@@ -213,8 +271,10 @@ public final class ClientNexusSmoke {
             } else if(phase==33&&!pending){
                 server(71,p->{p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);interact(p,runeHit(p,0));check(!runes(p).get(pushId).filter().entries().isEmpty(),"Opening with an empty hand cleared the filter");});
             } else if(phase==71&&mc.screen instanceof RuneSettingsScreen screen&&ticks>10){
-                for(var widget:screen.children())if(widget instanceof net.minecraft.client.gui.components.Button button&&button.getMessage().getString().equals("Clear filter"))button.onPress();
-                screen.apply();next(34);
+                if(!screen.pendingChanges()){
+                    if(!screen.currentPage().entries().isEmpty())screen.mouseClicked(screen.getGuiLeft()+17,screen.getGuiTop()+42,1);
+                    else {screen.apply();next(34);}
+                }
             } else if(phase==34&&mc.screen==null&&ticks>20){
                 check(RuneRenderer.hover()!=null&&RuneRenderer.hover().layer().filter().equals("All items and fluids"),"Cleared filter did not reach the hover");screenshot("rune_filter_cleared.png");next(35);
             } else if(phase==35&&!pending){
@@ -224,7 +284,7 @@ public final class ClientNexusSmoke {
             } else if(phase==36&&mc.screen instanceof RuneSettingsScreen screen&&ticks>15){
                 check(screen.currentPage().title().contains("Push")&&screen.currentPage().target().contains(PUSH_TARGET.toShortString()),"Advanced editor opened the wrong rune or target");screenshot("rune_advanced_settings.png");
                 for(var widget:screen.children())if(widget instanceof EditBox box){switch(box.getMessage().getString()){case "Priority"->box.setValue("13");case "Keep at source"->box.setValue("2");case "Stop at destination"->box.setValue("64");default->{}}}
-                for(var widget:screen.children())if(widget instanceof net.minecraft.client.gui.components.Button button&&java.util.Set.of("Running","Whitelist").contains(button.getMessage().getString()))button.onPress();
+                for(var widget:screen.children())if(widget instanceof net.minecraft.client.gui.components.Button button&&java.util.Set.of("Enabled","Whitelist").contains(button.getMessage().getString()))button.onPress();
                 editedPriority=(EditBox)screen.children().stream().filter(w->w instanceof EditBox e&&e.getMessage().getString().equals("Priority")).findFirst().orElseThrow();
                 screen.setFocused(editedPriority);editedPriority.setFocused(true);editedPriority.setCursorPosition(1);editedPriority.setHighlightPos(1);next(52);
             } else if(phase==46&&mc.screen instanceof NexusScreen screen&&ticks>12){
@@ -253,11 +313,13 @@ public final class ClientNexusSmoke {
             } else if(phase==53&&mc.screen instanceof RuneSettingsScreen screen&&ticks>10){check(screen!=previousEditor&&!screen.currentPage().session().equals(previousEditor.currentPage().session()),"The latest rune editor session did not replace its superseded token");next(54);
             } else if(phase==54&&mc.screen instanceof RuneSettingsScreen screen&&ticks>12){
                 check(screen.getMenu().slots.size()==36,"Rune editor lacks its player inventory");
+                screen.openCatalogue();next(73);
+            } else if(phase==73&&mc.screen instanceof RuneSettingsScreen screen&&ticks>5){
                 screenshot("rune_filter_search.png");check(screen.chooseFilter("minecraft:copper_ingot"),"Clicking the visible filter result failed");next(55);
             } else if(phase==55&&mc.screen instanceof RuneSettingsScreen screen&&ticks>15&&!screen.pendingChanges()&&!pending){
                 server(56,p->check(runes(p).get(pushId).filter().entries().stream().anyMatch(e->e.id().equals("minecraft:copper_ingot")),"The selected filter was not saved while the editor remained open"));
             } else if(phase==56&&mc.screen instanceof RuneSettingsScreen screen&&ticks>5){
-                for(var widget:screen.children())if(widget instanceof net.minecraft.client.gui.components.Button button&&button.getMessage().getString().equals("Back"))button.onPress();
+                screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE,0,0);
                 screenshot("rune_advanced_settings_edited.png");
                 editedPriority=(EditBox)screen.children().stream().filter(w->w instanceof EditBox e&&e.getMessage().getString().equals("Priority")).findFirst().orElseThrow();editedPriority.setValue("14");
                 screen.mouseClicked(screen.getGuiLeft()+7+24+10,screen.getGuiTop()+42,0);next(64);
@@ -300,6 +362,14 @@ public final class ClientNexusSmoke {
     private static void workshop(ServerPlayer p){
         var level=p.serverLevel();p.getAbilities().flying=true;p.onUpdateAbilities();look(p,1.5,-59,4.5,new Vec3(1.5,-58.5,.5));
         level.setBlockAndUpdate(NEXUS,AstralContent.STORAGE_NEXUS.get().defaultBlockState());
+        if(Boolean.getBoolean("astral_repository.atlasOnly")){
+            for(var offset:List.of(new BlockPos(-10,3,5),new BlockPos(7,6,8),new BlockPos(10,2,-8))){
+                level.setBlockAndUpdate(NEXUS.offset(offset),AstralContent.RELAY_CRYSTAL.get().defaultBlockState());
+            }
+            level.setBlockAndUpdate(NEXUS.offset(-10,1,7),Blocks.FURNACE.defaultBlockState());
+            level.setBlockAndUpdate(NEXUS.offset(7,5,5),Blocks.CRAFTING_TABLE.defaultBlockState());
+            level.setBlockAndUpdate(NEXUS.offset(9,1,-7),Blocks.BARREL.defaultBlockState());
+        }
         level.setBlockAndUpdate(CHEST,Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,Direction.SOUTH));
         var chest=(ChestBlockEntity)level.getBlockEntity(CHEST);chest.setItem(0,new ItemStack(Items.IRON_INGOT,64));chest.setItem(1,new ItemStack(Items.COPPER_INGOT,48));chest.setItem(2,new ItemStack(AstralContent.ASTRAL_GEM.get(),24));chest.setItem(3,new ItemStack(Items.OAK_LOG,32));
         var manager=NetworkManager.get(p.server);var root=AnchorAddress.crystal(level,NEXUS);

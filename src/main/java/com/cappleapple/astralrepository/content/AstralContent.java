@@ -69,6 +69,8 @@ public final class AstralContent {
         ITEMS.addAlias(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID,"remote_attunement"),current);
     }
     public static final DeferredItem<AstralNexusItem> ASTRAL_NEXUS = ITEMS.register("astral_nexus", () -> new AstralNexusItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.cappleapple.astralrepository.logistics.ManifestItem> ASTRAL_MANIFEST = ITEMS.register("astral_manifest", com.cappleapple.astralrepository.logistics.ManifestItem::new);
+    public static final DeferredItem<com.cappleapple.astralrepository.logistics.BuilderAttunementItem> BUILDER_ATTUNEMENT = ITEMS.register("builder_attunement", com.cappleapple.astralrepository.logistics.BuilderAttunementItem::new);
     public static final DeferredItem<RecipeTomeItem> RECIPE_TOME = ITEMS.register("recipe_tome", () -> new RecipeTomeItem(new Item.Properties().stacksTo(1)));
     public static final java.util.Optional<DeferredItem<FieldGuideItem>> FIELD_GUIDE = com.cappleapple.astralrepository.compat.PatchouliIntegration.register(ITEMS);
     public static final DeferredItem<ResonanceGogglesItem> RESONANCE_GOGGLES = ITEMS.register("resonance_goggles", () -> new ResonanceGogglesItem(new Item.Properties().stacksTo(1)));

@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "StorageDirtyMixin",
+    "RuneSignalMixin",
     "RouteOcclusionMixin",
     "AstralMineralPistonMixin",
     "NativeMachineTickMixin",

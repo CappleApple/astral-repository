@@ -30,6 +30,7 @@ neoForge {
             gameDirectory = project.layout.projectDirectory.dir('run-client-smoke')
             systemProperty 'astral_repository.clientSmoke', 'true'
             if (project.hasProperty('captureGuide')) systemProperty 'astral_repository.captureGuide', 'true'
+            if (project.hasProperty('atlasOnly')) systemProperty 'astral_repository.atlasOnly', 'true'
             if (project.hasProperty('guideOnly')) systemProperty 'astral_repository.guideOnly', 'true'
             if (project.hasProperty('jadeTest')) systemProperty 'astral_repository.jadeTest', 'true'
             if (project.hasProperty('bundledTest')) systemProperty 'astral_repository.bundledTest', 'true'
