@@ -1,5 +1,11 @@
 # Validation record
 
+## 1.13.0 checks - 2026-12-12
+
+The original NeoForge 1.21.1 build passed 242 unit tests and 309 GameTests. Its packaged client exercised the workshop screens, and its dedicated server completed a reload and save. The [seven ports](../ports/VALIDATION.md#1130-checks---2026-12-12) passed another 1,712 unit tests. Each packaged client opened Constellations, the Library and Supplies, then returned to the linked Nexus for gameplay checks.
+
+The optional machine integration results below apply to the versions listed in each section.
+
 ## 1.12.2 checks - 2026-11-05
 
 All eight normal builds pass, totaling 1,806 unit tests. Every final normal JAR also passes an actual hidden, muted client launch without capturing the mouse. Client fixtures exercise placement, storage and Nexus interaction, Recipe Tome controls, runes, physical crafting, and world saves. The original client additionally checks zero queued jobs after selecting an empty starred item and exactly one 64-item submission. The tested JARs' class and resource entries match the release artifacts. See the [edition counts](../ports/VALIDATION.md#1122-checks---2026-11-05).

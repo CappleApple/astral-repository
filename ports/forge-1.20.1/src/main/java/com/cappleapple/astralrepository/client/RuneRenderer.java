@@ -107,11 +107,24 @@ public final class RuneRenderer {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
         rendered=0;if(!current())faces=List.of();var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null)return;var pose=event.getPoseStack();var buffers=mc.renderBuffers().bufferSource();
         var vertex=buffers.getBuffer(RenderType.entityTranslucent(WHITE));Vec3 camera=event.getCamera().getPosition();var hovered=hover();var selected=RuneProgramming.selection(mc.player.getMainHandItem());
-        for(var face:faces){if(!visible(face)||face.pos().getCenter().distanceToSqr(camera)>4096)continue;var cells=cells(face);
-            for(int i=0;i<cells.size();i++){var cell=cells.get(i);var layer=face.layers().get(i);var origin=cell.center().subtract(camera);double glyph=cell.size()*0.78;
+        for(var face:faces){if(face.pos().getCenter().distanceToSqr(camera)>4096)continue;boolean inspect=visible(face);var cells=cells(face);
+            for(int i=0;i<cells.size();i++){var cell=cells.get(i);var layer=face.layers().get(i);var origin=cell.center().subtract(camera);
+                if(!inspect&&!layer.signal()&&layer.display().isEmpty())continue;
+                if(!layer.display().isEmpty()){
+                    buffers.endBatch(RenderType.entityTranslucent(WHITE));
+                    RuneProjectionRenderer.render(pose,buffers,cell,layer,camera,face.layers().size()==1,event.getPartialTick());
+                    vertex=buffers.getBuffer(RenderType.entityTranslucent(WHITE));
+                }
                 int color=face.channel()<0?RuneGlyph.color(layer.item().getPath()):com.cappleapple.astralrepository.platform.Backport.dyeColor(DyeColor.byId(face.channel()));if(!layer.enabled())color=0x777777;
                 var design=RuneDesignRenderer.find(layer.design());
-                if(design!=null){buffers.endBatch(RenderType.entityTranslucent(WHITE));var texture=RuneDesignRenderer.texture(design,com.cappleapple.astralrepository.AstralServerConfig.runeResolution.get());var material=RenderType.entityTranslucentEmissive(texture);var art=buffers.getBuffer(material);rectangle(art,pose,cell,origin,-cell.size()/2,cell.size()/2,cell.size(),cell.size(),layer.enabled()?0xffffff:0x777777);buffers.endBatch(material);vertex=buffers.getBuffer(RenderType.entityTranslucent(WHITE));}
+                if(design!=null&&layer.display().isEmpty()){buffers.endBatch(RenderType.entityTranslucent(WHITE));var texture=RuneDesignRenderer.texture(design,com.cappleapple.astralrepository.AstralServerConfig.runeResolution.get());var material=RenderType.entityTranslucentEmissive(texture);var art=buffers.getBuffer(material);rectangle(art,pose,cell,origin,-cell.size()/2,cell.size()/2,cell.size(),cell.size(),layer.enabled()?0xffffff:0x777777);buffers.endBatch(material);vertex=buffers.getBuffer(RenderType.entityTranslucent(WHITE));}
+                if(layer.signal()&&layer.display().isEmpty()){
+                    double half=cell.size()*.49,t=cell.size()*.038;
+                    for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2){
+                        rectangle(vertex,pose,cell,origin,half*j-t,half*k+t,2*t,2*t,0xff996d);
+                        rectangle(vertex,pose,cell,origin,half*j-t*.45,half*k+2*t,.9*t,4*t,0xffdf97);
+                    }
+                }
                 if(hovered!=null&&hovered.layer().id().equals(layer.id())||selected!=null&&layer.id().equals(selected.layer())){double half=cell.size()*0.46,stroke=Math.max(0.004,cell.size()*0.028);Vec3 front=origin.add(cell.normal().scale(0.001));rectangle(vertex,pose,cell,front,-half,half,half*2,stroke,0xFFFFFF);rectangle(vertex,pose,cell,front,-half,-half+stroke,half*2,stroke,0xFFFFFF);rectangle(vertex,pose,cell,front,-half,half,stroke,half*2,0xFFFFFF);rectangle(vertex,pose,cell,front,half-stroke,half,stroke,half*2,0xFFFFFF);}
                 rendered++;
             }

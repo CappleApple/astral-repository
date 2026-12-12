@@ -2,11 +2,11 @@
 
 ## 1.13.0 - 2026-12-12
 
-For Minecraft 1.21.1 on NeoForge. Update both the server and every player’s client to 1.13.0.
+Update both the server and every player’s client to 1.13.0. Choose one JAR that matches your Minecraft version and loader. Fabric editions also require Fabric API.
 
 ### Added
 
-- **Find your items.** Ctrl-click an item in the Storage Nexus to see where it’s stored on the Constellations map. Trace the route in your world or check how fast supplies are coming in and going out.
+- **Find your items.** Ctrl-click an item in the Storage Nexus to locate its containers on the pixel-art Constellations map. Trace the route in your world or check how fast supplies are coming in and going out.
 - **Plan a craft.** See missing ingredients, crafting steps and extra output before you start. Order a specific amount, top up to a total or craft as many as you can.
 - **Organize Recipe Tomes.** Search linked bookshelves, copy a tome, teach several recipes at once or pick a preferred recipe. Move urgent orders up the queue and turn on completion alerts.
 - **Keep supplies on hand.** Set stock targets in the Nexus or place a Stockkeeping Rune. Save inventory loadouts and use Builder’s Attunement to refill your hotbar.

@@ -22,6 +22,10 @@ public final class MekanismProcessingAdapter implements ResourceProcessingAdapte
     public MekanismProcessingAdapter() { unavailable = Collections.newSetFromMap(new IdentityHashMap<>()); }
     private MekanismProcessingAdapter(MekanismProcessingAdapter source) { unavailable = source.unavailable; bindings.putAll(source.bindings); }
     @Override public ResourceProcessingAdapter capturePlan() { return new MekanismProcessingAdapter(this); }
+    @Override public OutputBounds outputBounds(String recipeId) {
+        var binding = bindings.get(recipeId);
+        return binding == null ? OutputBounds.UNKNOWN : new OutputBounds(binding.guaranteed(),binding.possible());
+    }
 
     @Override public List<?> catalogState(CraftingService.NetworkAccess access) {
         List<Object> result = new ArrayList<>();

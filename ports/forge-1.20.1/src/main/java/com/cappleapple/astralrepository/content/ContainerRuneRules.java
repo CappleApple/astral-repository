@@ -31,7 +31,7 @@ public final class ContainerRuneRules {
             var layers=surface.layers();
             for(int j=0;j<layers.size();j++){
                 var layer=layers.get(j);
-                if(!layer.enabled()||layer.mode()!=RuneLayer.Mode.FILTER)continue;
+                if(!layer.operating()||layer.mode()!=RuneLayer.Mode.FILTER)continue;
                 if(!checkedHost){if(surface.isRemoved())break;checkedHost=true;}
                 if(layer.filter().blacklist()){
                     if(!test.test(layer.filter(),resource))return DENIED;
@@ -53,7 +53,7 @@ public final class ContainerRuneRules {
     }
     private static boolean blockedAt(RuneSavedData data,GlobalPos pos){
         for(var surface:data.surfaces(pos))if(surface.enabled()&&!surface.isRemoved())
-            for(var layer:surface.layers())if(layer.enabled()&&layer.mode()==RuneLayer.Mode.FILTER&&layer.filter().blocksAll())return true;
+            for(var layer:surface.layers())if(layer.operating()&&layer.mode()==RuneLayer.Mode.FILTER&&layer.filter().blocksAll())return true;
         return false;
     }
     private static boolean blocked(ServerLevel level,RuneSavedData data,GlobalPos pos){
@@ -68,7 +68,7 @@ public final class ContainerRuneRules {
     private static int priorityAt(ServerLevel level,BlockPos pos){
         int result=Integer.MIN_VALUE;
         for(var surface:RuneSurfaces.at(level,pos))if(surface.enabled()&&!surface.isRemoved())
-            for(var layer:surface.layers())if(layer.enabled()&&layer.mode()==RuneLayer.Mode.FILTER)result=Math.max(result,layer.priority());
+            for(var layer:surface.layers())if(layer.operating()&&layer.mode()==RuneLayer.Mode.FILTER)result=Math.max(result,layer.priority());
         return result;
     }
     public static int priority(ServerLevel level,BlockPos pos,int fallback){

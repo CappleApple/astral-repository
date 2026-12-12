@@ -164,6 +164,25 @@ public final class NetworkManager {
         return new LinkResult(true,true,"Link established.");
     }
     public Set<AnchorAddress> links(AnchorAddress address){return RuneSavedData.get(server).links(address);}
+    /** Nearby, equal-channel crystals that would link if the loaded sight line were clear. */
+    List<GlobalPos> obstructions(NetworkAnchor anchor,UUID viewer){
+        if(!transit(anchor))return List.of();
+        var source=location(anchor);
+        int range=Math.min(32,AstralConfig.relayRange.get()),radius=(range+15)/16;
+        int cx=source.pos().getX()>>4,cz=source.pos().getZ()>>4,checks=0;
+        List<GlobalPos> blocked=new ArrayList<>();
+        for(int x=cx-radius;x<=cx+radius;x++)for(int z=cz-radius;z<=cz+radius;z++)
+            for(var other:spatial.at(source,x,z)){
+                if(++checks>96||blocked.size()>=6)return blocked;
+                if(!transit(other)||other==anchor||other.channel()!=anchor.channel()||other.isRemoved()
+                        ||!other.enabled()||other.getBlockPos().distSqr(source.pos())>(long)range*range)continue;
+                var network=membership.get(other.address());
+                if(network==membership.get(anchor.address())||network==null||!network.allows(viewer,"open"))continue;
+                var target=location(other);
+                if(!visible(source,target))blocked.add(target);
+            }
+        return blocked;
+    }
     public List<NetworkAnchor> adjacent(NetworkAnchor anchor){return effectiveLinks.getOrDefault(anchor.address(),Set.of()).stream().sorted().map(nodes::get).filter(Objects::nonNull).filter(n->membership.get(n.address())==membership.get(anchor.address())&&allowed(anchor,n)).toList();}
     public static void blockChanged(BlockEvent event){if(event.getLevel() instanceof ServerLevel level)changed(level,event.getPos());}
     public static void chunkLoad(ChunkEvent.Load event){
@@ -465,6 +484,8 @@ public final class NetworkManager {
         if(!level.hasChunkAt(origin.pos()))return "The bound Nexus chunk is unloaded. Load that area before using remote access.";
         if(!(level.getBlockEntity(origin.pos()) instanceof CrystalNodeBlockEntity n) || n.kind()!=NodeKind.NEXUS && n.kind()!=NodeKind.STORAGE && n.kind()!=NodeKind.BUFFER)
             return "The bound Nexus is no longer there. Use this Astral Nexus on a Storage Nexus to bind it again.";
+        var accessNetwork=networkAt(origin);
+        if(accessNetwork!=null&&!accessNetwork.allows(player.getUUID(),"open"))return "This workshop is private.";
         boolean sameDimension=player.level().dimension().equals(origin.dimension());
         double distance=player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(origin.pos()));
         if(!remote)return sameDimension&&distance<=64?null:"Move within 8 blocks of this Nexus to open it.";
@@ -501,6 +522,7 @@ public final class NetworkManager {
             for(var entry:nodes.entrySet()){
                 var pos=entry.getKey().position();if(!pos.dimension().equals(player.level().dimension())||player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos.pos()))>4096||visible.size()>=128)continue;
                 var node=entry.getValue();AstralNetwork network=membership.get(entry.getKey());String text=node.kind()+" · "+(node.channel()<0?"neutral":net.minecraft.world.item.DyeColor.byId(node.channel()).getName())+" · "+node.distributionMode();
+                if(network!=null&&!network.allows(player.getUUID(),"open"))continue;
                 if(network!=null)text+="\n"+network.status();visible.add(new NetworkPackets.DiagnosticNode(pos.pos(),AstralNetwork.color(node),text));shown.add(entry.getKey());
             }
             for(RuneSavedData.Link link:effectiveLinks.entrySet().stream().flatMap(e->e.getValue().stream().filter(b->e.getKey().compareTo(b)<0).map(b->new RuneSavedData.Link(e.getKey(),b))).toList())if(shown.contains(link.first())&&shown.contains(link.second())&&edges.size()<512&&membership.get(link.first())==membership.get(link.second())&&NetworkTopology.allowed(graphNode(nodes.get(link.first())),graphNode(nodes.get(link.second())),AstralConfig.relayRange.get(),AstralConfig.remoteRange.get()))

@@ -21,11 +21,16 @@ public record TransitTestWorld(ServerLevel getLevel,BlockPos origin) {
     };}
     public static void run(ServerLevel level)throws Exception{
         int index=0;
-        for(var suite:java.util.List.of(RuneTransitGameTests.class,RuneAggregateTransitGameTests.class))for(var method:suite.getDeclaredMethods()){
-            if(!java.lang.reflect.Modifier.isPublic(method.getModifiers())||method.getParameterCount()!=1||method.getParameterTypes()[0]!=TransitTestWorld.class)continue;
-            var world=new TransitTestWorld(level,new BlockPos(128+(index++)*96,100,128));
-            try{method.invoke(null,world);}catch(java.lang.reflect.InvocationTargetException failure){throw new AssertionError(method.getName(),failure.getCause());}
-            com.mojang.logging.LogUtils.getLogger().info("FABRIC_RUNE_TRANSIT_CASE_OK {}",method.getName());
+        // Reflection order can change on restart. Never reuse another fixture's saved storage.
+        for(var suite:java.util.List.of(RuneTransitGameTests.class,RuneAggregateTransitGameTests.class)) {
+            var methods=suite.getDeclaredMethods();
+            java.util.Arrays.sort(methods,java.util.Comparator.comparing(java.lang.reflect.Method::getName));
+            for(var method:methods){
+                if(!java.lang.reflect.Modifier.isPublic(method.getModifiers())||method.getParameterCount()!=1||method.getParameterTypes()[0]!=TransitTestWorld.class)continue;
+                var world=new TransitTestWorld(level,new BlockPos(128+(index++)*96,100,384));
+                try{method.invoke(null,world);}catch(java.lang.reflect.InvocationTargetException failure){throw new AssertionError(method.getName(),failure.getCause());}
+                com.mojang.logging.LogUtils.getLogger().info("FABRIC_RUNE_TRANSIT_CASE_OK {}",method.getName());
+            }
         }
         com.mojang.logging.LogUtils.getLogger().info("FABRIC_RUNE_TRANSIT_OK cases={} native-items native-fluids native-energy source-fixture",index);
     }

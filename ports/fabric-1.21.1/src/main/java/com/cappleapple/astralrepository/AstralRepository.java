@@ -25,6 +25,7 @@ public final class AstralRepository implements net.fabricmc.api.ModInitializer {
         io.github.fabricators_of_create.porting_lib.config.ConfigRegistry.registerConfig(MOD_ID,io.github.fabricators_of_create.porting_lib.config.ModConfig.Type.SERVER,AstralServerConfig.SPEC,"astral_repository-server.toml");
         io.github.fabricators_of_create.porting_lib.config.ConfigRegistry.registerConfig(MOD_ID,io.github.fabricators_of_create.porting_lib.config.ModConfig.Type.COMMON,CompatConfig.SPEC,"astral_repository-compat.toml");
         AstralContent.setup(null);MENUS.register();com.cappleapple.astralrepository.platform.capabilities.NodeStorages.register();
+        AtlasPackets.setup(null);CraftDeskPackets.setup(null);com.cappleapple.astralrepository.logistics.Logistics.setup(null);
         NetworkPackets.setup(null);RecipeTomePackets.setup(null);RunePackets.setup(null);RuneSettingsPackets.setup(null);RunePickupPackets.setup(null);WandPackets.setup(null);
         PowerNodeVisibilityPackets.Registration.register(new com.cappleapple.astralrepository.platform.network.event.RegisterPayloadHandlersEvent());
         RuneProgramming.openSettings=RuneSettingsPackets::open;

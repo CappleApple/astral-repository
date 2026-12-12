@@ -33,7 +33,8 @@ public final class AstralRepository {
         container.registerConfig(ModConfig.Type.COMMON,CompatConfig.SPEC,"astral_repository-compat.toml");
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT)
             container.registerConfig(ModConfig.Type.CLIENT,AstralClientConfig.SPEC,"astral_repository-client.toml");
-        AstralContent.setup(bus);MENUS.register(bus);NetworkPackets.setup(bus);RecipeTomePackets.setup(bus);RunePackets.setup(bus);RuneSettingsPackets.setup(bus);RunePickupPackets.setup(bus);WandPackets.setup(bus);RuneProgramming.openSettings=RuneSettingsPackets::open;
+        AstralContent.setup(bus);MENUS.register(bus);NetworkPackets.setup(bus);RecipeTomePackets.setup(bus);RunePackets.setup(bus);RuneSettingsPackets.setup(bus);RunePickupPackets.setup(bus);WandPackets.setup(bus);
+        AtlasPackets.setup(bus);CraftDeskPackets.setup(bus);com.cappleapple.astralrepository.logistics.Logistics.setup(bus);RuneProgramming.openSettings=RuneSettingsPackets::open;
         MinecraftForge.EVENT_BUS.addListener(RunePackets::tick);
         MinecraftForge.EVENT_BUS.addListener(RuneProgramming::leftClick);
         ContentHooks.openNexus=NetworkManager::open;ContentHooks.remoteUse=NetworkManager::remote;ContentHooks.topologyChanged=NetworkManager::changed;ContentHooks.capacityCost=CapacityCosts::unitCost;ContentHooks.capacityCostExact=CapacityCosts::exactCost;

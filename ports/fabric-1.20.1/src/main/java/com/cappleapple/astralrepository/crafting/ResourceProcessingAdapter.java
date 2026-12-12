@@ -10,6 +10,12 @@ public interface ResourceProcessingAdapter {
     /** Capture immutable recipe bindings for a plan before later catalog refreshes mutate discovery state. */
     default ResourceProcessingAdapter capturePlan() { return this; }
     default String workstationLabel(CraftingService.NetworkAccess access, String recipeId) { return ""; }
+    /** Read-only yield bounds per operation. Empty for providers without declared byproducts. */
+    record OutputBounds(Map<ResourceKey,Long> minimum, Map<ResourceKey,Long> maximum) {
+        public OutputBounds { minimum = Map.copyOf(minimum); maximum = Map.copyOf(maximum); }
+        public static final OutputBounds UNKNOWN = new OutputBounds(Map.of(),Map.of());
+    }
+    default OutputBounds outputBounds(String recipeId) { return OutputBounds.UNKNOWN; }
     /** Actual native recipes invoked by this profile; captured adapters must keep these identities immutable. */
     default java.util.Set<String> sourceRecipes(String recipeId) { return java.util.Set.of(recipeId); }
     /** Optional exact output metadata for native conversions; this never adds physical stock. */

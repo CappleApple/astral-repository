@@ -1,12 +1,12 @@
 # Astral Repository
 
-A magical storage and automation network for Minecraft 1.21.1. Place crystals around a workshop, teach a bookshelf the products you want, and let the network find storage, route resources, and coordinate ordinary workstations.
+A magical storage and automation network for [eight Minecraft and loader combinations](ports/README.md). Place crystals around a workshop, teach a bookshelf the products you want, and let the network find storage, route resources, and coordinate ordinary workstations.
 
 Transfers follow the shortest loaded route with clear line of sight, travelling directly when in range or hopping through relays. Transparent blocks pass the connection; opaque shapes block it. Crafting uses actual storage and processor endpoints. Nexus inventory access completes immediately by default; automatic transfers use a 20-tick cadence. `instantPlayerInteractions=true` and `instantAutomaticLogistics=false` control those timings independently.
 
 ## Workshop controls in 1.13.0
 
-The new controls are in the Minecraft 1.21.1 NeoForge edition. Open a Storage Nexus and Ctrl-click an item to see which containers hold it. The toolbar above the search field opens the other workshop views.
+Open a Storage Nexus and Ctrl-click an item to see which containers hold it. The toolbar above the search field opens the other workshop views.
 
 ![The Constellations map locating copper in two stores](docs/images/constellations.png)
 
@@ -56,7 +56,11 @@ Download matching JARs from [Releases](https://github.com/CappleApple/astral-rep
 
 ## Installation
 
-Requires Minecraft **1.21.1**, **NeoForge 21.1.244 or newer**, and **Java 21**. Install Astral Repository on both the client and the server.
+Choose the [build for your Minecraft version and loader](ports/README.md#installation). Fabric editions also require Fabric API.
+
+### NeoForge 1.21.1
+
+The root project requires Minecraft **1.21.1**, **NeoForge 21.1.244 or newer**, and **Java 21**. Install Astral Repository on both the client and the server.
 
 **Patchouli 1.21.1-93 or newer for NeoForge is optional.** Install it on both sides to add the `astral_repository:field_guide` item and its crafting recipe.
 

@@ -27,6 +27,17 @@ public final class RecipeTomeItem extends Item {
     public static ItemStack product(ItemStack tome, HolderLookup.Provider registries) {
         return ItemStack.of(com.cappleapple.astralrepository.platform.Backport.customData(tome).getCompound("Output"));
     }
+    public static String preferredRecipe(ItemStack tome) {
+        var data = com.cappleapple.astralrepository.platform.Backport.customData(tome);
+        return data.getBoolean("PreferRecipe") ? data.getString("Recipe") : "";
+    }
+    @Override public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level context, List<Component> lines, TooltipFlag flag) {
+        var data = com.cappleapple.astralrepository.platform.Backport.customData(stack);
+        if (!data.getString("Collection").isBlank())
+            lines.add(Component.literal(data.getString("Collection")).setStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xb4b9ff)));
+        if (data.getBoolean("PreferRecipe"))
+            lines.add(Component.literal("Preferred recipe").setStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xffd08a)));
+    }
     /** Recipe IDs excluded from every path to this tome's taught output. */
     public static java.util.Set<String> excludedRecipes(ItemStack tome) {
         var rules = com.cappleapple.astralrepository.platform.Backport.customData(tome).getCompound("ExcludedRecipes");

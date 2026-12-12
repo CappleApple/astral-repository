@@ -7,9 +7,9 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-final class AstralItems {
+public final class AstralItems {
     private AstralItems() {}
-    static void render(ItemStack stack,ItemDisplayContext context,int light,int overlay,PoseStack pose,AstralBufferSource buffers,Level level,int seed){
+    public static void render(ItemStack stack,ItemDisplayContext context,int light,int overlay,PoseStack pose,AstralBufferSource buffers,Level level,int seed){
         var state=new ItemStackRenderState();
         Minecraft.getInstance().getItemModelResolver().updateForTopItem(state,stack,context,level,null,seed);
         var transform=new org.joml.Matrix4f(pose.last().pose());

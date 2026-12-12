@@ -20,7 +20,9 @@ import java.util.*;
 
 /** Shared local/handheld menu. Network entries are bounded scrolling records, never phantom inventory slots. */
 public final class NexusMenu extends AbstractContainerMenu {
-    public record Entry(ItemStack stack, long count, boolean craftable) {}
+    public record Entry(ItemStack stack, long count, boolean craftable, boolean pinned) {
+        public Entry(ItemStack stack,long count,boolean craftable){this(stack,count,craftable,false);}
+    }
     public final CraftingContainer grid;
     private final NexusCraftingData craftingData;
     private final NexusCraftingData.Workspace craftingWorkspace;
@@ -98,6 +100,25 @@ public final class NexusMenu extends AbstractContainerMenu {
         for (int x=0;x<9;x++) addSlot(new Slot(inventory,x,8+x*18,238));
         slotsChanged(grid);
     }
+    public final com.cappleapple.astralrepository.network.AtlasPackets.Session atlas=new com.cappleapple.astralrepository.network.AtlasPackets.Session();
+    public void pinsChanged(){cachedNetwork=null;sendPage();}
+    public void depositMatching(){
+        if(!(player instanceof ServerPlayer sp)||sp.isSpectator()||!stillValid(sp))return;
+        if(!committingInteraction){interact(this::depositMatching);return;}
+        var n=network();
+        if(n==null||!n.allows(sp.getUUID(),"deposit"))return;
+        var stock=storedItems(n);
+        for(int i=10;i<37;i++){
+            var slot=slots.get(i);var stack=slot.getItem();
+            if(!stack.isEmpty()&&stock.containsKey(new ItemKey(stack))&&slot.mayPickup(player)){
+                if(!payForAccess(n,sp))break;
+                slot.setByPlayer(deposit(n,stack.copy()));
+            }
+        }
+        broadcastChanges();sendPage();
+    }
+    public boolean remote(){return remote;}
+    public boolean isNetworkMenu(){return localStorage==null;}
     public AstralNetwork network() { return player instanceof ServerPlayer p && origin != null ? NetworkManager.get(p.level().getServer()).networkAt(origin) : null; }
     private Map<ItemKey,Long> storedItems(AstralNetwork network){
         if(localStorage==null)return network.snapshot();
@@ -106,11 +127,14 @@ public final class NexusMenu extends AbstractContainerMenu {
         return items;
     }
     private ItemStack withdraw(AstralNetwork network,ItemKey key,int amount){
-        if(localStorage==null)return network.extractAt(key,amount,origin);
+        if(!(player instanceof ServerPlayer sp))return ItemStack.EMPTY;
+        if(localStorage==null)return network.withdraw(key,amount,sp,origin);
+        amount=network.manualLimit(key,amount,sp,origin);if(amount<=0)return ItemStack.EMPTY;
         for(int slot=0;slot<localStorage.getSlots();slot++)if(ItemStack.isSameItemSameComponents(localStorage.getStackInSlot(slot),key.sample())){ItemStack extracted=localStorage.extractItem(slot,amount,false);if(!extracted.isEmpty())network.providerChanged(origin);return extracted;}
         return ItemStack.EMPTY;
     }
     private ItemStack deposit(AstralNetwork network,ItemStack stack){
+        if(!network.allows(player.getUUID(),"deposit"))return stack;
         if(localStorage==null)return network.insertAt(stack,origin);
         ItemStack rest=com.cappleapple.astralrepository.port.storage.ItemHandlerHelper.insertItem(localStorage,stack,false);
         if(rest.getCount()!=stack.getCount())network.providerChanged(origin);return rest;
@@ -429,10 +453,10 @@ public final class NexusMenu extends AbstractContainerMenu {
         boolean identitiesChanged=networkChanged;
         if(networkChanged||version!=cachedVersion){
             cachedItems=storedItems(network);Set<ItemKey> craftable=new HashSet<>();if(localStorage==null)network.exposedProducts().forEach(s->{if(!s.isEmpty())craftable.add(new ItemKey(s));});
-            Set<ItemKey> keys=new HashSet<>(cachedItems.keySet());keys.addAll(craftable);
+            Set<ItemKey> keys=new HashSet<>(cachedItems.keySet());keys.addAll(craftable);var pins=atlas.pins(sp);keys.addAll(pins);
             identitiesChanged|=!keys.equals(cachedKeys);
             if(identitiesChanged){
-                sortedKeys=keys.stream().sorted(Comparator.comparing((ItemKey k)->k.sample().getHoverName().getString(),String.CASE_INSENSITIVE_ORDER)
+                sortedKeys=keys.stream().sorted(Comparator.comparing((ItemKey k)->!pins.contains(k)).thenComparing(k->k.sample().getHoverName().getString(),String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(k->k.id().toString()).thenComparingInt(ItemKey::hashCode).thenComparing(k->k.sample().getComponents().toString())).toList();
                 cachedKeys=Set.copyOf(keys);
             }
@@ -443,8 +467,9 @@ public final class NexusMenu extends AbstractContainerMenu {
         }
         totalEntries=filteredKeys.size();scrollRow=Math.clamp(scrollRow,0,Math.max(0,(int)(((long)totalEntries+8)/9)-6));
         int start=scrollRow*9,end=Math.min(filteredKeys.size(),start+NetworkPackets.WINDOW_SIZE);
+        var pinned=atlas.pins(sp);
         entries=filteredKeys.subList(start,end).stream()
-                .map(k->new Entry(k.sample(),cachedItems.getOrDefault(k,0L),cachedCraftable.contains(k))).toList();
+                .map(k->new Entry(k.sample(),cachedItems.getOrDefault(k,0L),cachedCraftable.contains(k),pinned.contains(k))).toList();
         jobs=localStorage!=null?List.of():network.crafting().visibleStatuses(player.getUUID()).stream().map(job->new NetworkPackets.Job(job.id(),job.target(),job.count(),
                 NetworkPackets.JobState.valueOf(job.state()),job.completed(),job.total(),job.active(),clipped(job.message()),job.missing().stream().limit(512).map(m->new NetworkPackets.Missing(m.alternatives().getFirst().sample(),m.tag(),m.count())).toList())).toList();
         NetworkPackets.Page next=new NetworkPackets.Page(containerId,syncRevision+1,scrollRow,totalEntries,error,entries,jobs,acknowledgedRequest);

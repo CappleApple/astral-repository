@@ -1,6 +1,7 @@
 package com.cappleapple.astralrepository.porttest;
 
 import com.cappleapple.astralrepository.client.*;
+import com.cappleapple.astralrepository.logistics.LogisticsScreen;
 import com.cappleapple.astralrepository.content.*;
 import com.cappleapple.astralrepository.menu.NexusMenu;
 import com.cappleapple.astralrepository.network.*;
@@ -59,6 +60,20 @@ public final class FabricGameplaySmoke implements net.fabricmc.api.ClientModInit
                 server(p->{FabricGameplayAssertions.verifyTransfer(p);p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);var hit=new BlockHitResult(Vec3.atCenterOf(NEXUS),Direction.SOUTH,NEXUS,false);check(p.gameMode.useItemOn(p,p.serverLevel(),ItemStack.EMPTY,InteractionHand.MAIN_HAND,hit).consumesAction(),"Nexus use");});next(3);
             }else if(phase==3&&mc.screen instanceof NexusScreen screen&&ticks>30){
                 check(screen.getMenu().entries.stream().anyMatch(e->e.stack().is(Items.IRON_INGOT)&&e.count()==64),"Nexus has no linked crystal stock");capture("nexus.png");
+                screen.openAtlas(0,-1);next(81);
+            }else if(phase==81&&NexusScreen.activeView() instanceof AtlasScreen sky&&sky.ready()&&ticks>20){
+                check(sky.siteCount()>=2,"Missing linked storage on Constellations map");
+                capture("constellations.png");sky.onClose();next(82);
+            }else if(phase==82&&mc.screen instanceof NexusScreen screen&&ticks>4){
+                CraftDeskScreen.open(screen,ItemStack.EMPTY,1,1);next(83);
+            }else if(phase==83&&NexusScreen.activeView() instanceof CraftDeskScreen desk&&desk.ready()&&ticks>20){
+                capture("library.png");desk.onClose();next(84);
+            }else if(phase==84&&mc.screen instanceof NexusScreen screen&&ticks>4){
+                LogisticsScreen.open(screen,screen.getMenu());next(85);
+            }else if(phase==85&&NexusScreen.activeView() instanceof LogisticsScreen supplies&&supplies.ready()&&ticks>20){
+                capture("supplies.png");supplies.onClose();next(86);
+            }else if(phase==86&&mc.screen instanceof NexusScreen screen&&ticks>4){
+                check(mc.player.containerMenu==screen.getMenu(),"Workshop closed the linked Nexus");
                 action(NetworkPackets.PICKUP,new ItemStack(Items.IRON_INGOT));next(4);
             }else if(phase==4&&mc.player.containerMenu.getCarried().is(Items.IRON_INGOT)){
                 check(mc.player.containerMenu.getCarried().getCount()==64,"Client withdrawal quantity");

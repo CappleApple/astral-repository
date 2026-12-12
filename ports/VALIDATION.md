@@ -1,5 +1,23 @@
 # Port validation
 
+## 1.13.0 checks - 2026-12-12
+
+The seven ports passed 1,712 unit tests. Each standalone branch built independently and passed the same suite. The class and resource entries matched the JARs used in the packaged client checks.
+
+| Minecraft | Loader | Unit tests | Server checks |
+| --- | --- | ---: | --- |
+| 1.20.1 | Forge | 242 | 22 GameTests |
+| 1.20.1 | Fabric | 242 | Storage, transactions and recipes |
+| 1.21.1 | Fabric | 242 | Storage, transactions and recipes |
+| 26.2 | Fabric | 244 | 12 rune transfer cases and storage after a restart |
+| 26.2 | NeoForge | 249 | Storage, rune settings and links after a restart |
+| 26.3 | Fabric | 244 | 12 rune transfer cases and storage after a restart |
+| 26.3 | NeoForge | 249 | Storage, rune settings and links after a restart |
+
+All seven servers loaded the 15 base recipes, including the Astral Manifest and Builder’s Attunement. Each packaged client captured Constellations with linked storage, opened the Library and Supplies, then returned to the same Nexus menu. Gameplay checks exercised withdrawals, deposits, crafting and Recipe Tome automation. They do not cover every permission combination or a live multiplayer session.
+
+See the [original NeoForge 1.21.1 results](../docs/validation.md#1130-checks---2026-12-12).
+
 ## 1.12.2 checks - 2026-11-05
 
 All eight normal builds pass 1,806 unit tests in total. Each final normal JAR launches in a hidden, muted client without capturing the mouse and completes its gameplay checks and world saves. Every class and resource entry matches the corresponding release artifact.

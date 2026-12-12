@@ -1,6 +1,6 @@
 # Rune logic and projections
 
-In the NeoForge 1.21.1 edition, select **Projection Rune** in the Attunement Wand library and place it on a barrel. The floating gauge counts iron ingots in that barrel. Add 64 ingots to fill the ring. The **Signal Rune** preset uses the same threshold to power a redstone lamp placed against the inscribed face.
+Select **Projection Rune** in the Attunement Wand library and place it on a barrel. The floating gauge counts iron ingots in that barrel. Add 64 ingots to fill the ring. The **Signal Rune** preset uses the same threshold to power a redstone lamp placed against the inscribed face.
 
 ![Three projections showing live counts for gold ingots, diamonds and amethyst shards](images/rune-projection.png)
 

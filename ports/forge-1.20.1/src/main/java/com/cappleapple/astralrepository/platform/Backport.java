@@ -8,6 +8,10 @@ public final class Backport {
  public static float clamp(float value,float min,float max){return Math.max(min,Math.min(max,value));}
  public static double clamp(double value,double min,double max){return Math.max(min,Math.min(max,value));}
  public static CompoundTag customData(ItemStack stack){return stack.hasTag()?stack.getTag().copy():new CompoundTag();}
+ public static java.util.Optional<ItemStack> parseStack(net.minecraft.nbt.Tag data){
+  if(!(data instanceof CompoundTag tag))return java.util.Optional.empty();
+  return java.util.Optional.of(ItemStack.of(tag)).filter(stack->!stack.isEmpty());
+ }
  public static int itemHash(ItemStack stack){return java.util.Objects.hash(stack.getItem(),stack.getTag());}
  public static final StreamCodec<FriendlyByteBuf,ItemStack> ITEM_CODEC=StreamCodec.of(FriendlyByteBuf::writeItem,FriendlyByteBuf::readItem);
  public static <T> java.util.List<T> reverse(java.util.List<T> input){var result=new java.util.ArrayList<>(input);java.util.Collections.reverse(result);return result;}

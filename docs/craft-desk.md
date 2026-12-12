@@ -1,6 +1,6 @@
 # Astral Workshop
 
-The NeoForge 1.21.1 Storage Nexus has three toolbar buttons for autocrafting. **Craft preview** opens Plan, **Astral Library** opens Library, and **Queue & history** opens Orders. Press Escape to return to the same Nexus menu. These views require crafting access. Reviewing materials also requires withdrawal access.
+The Storage Nexus has three toolbar buttons for autocrafting. **Craft preview** opens Plan, **Astral Library** opens Library, and **Queue & history** opens Orders. Press Escape to return to the same Nexus menu. These views require crafting access. Reviewing materials also requires withdrawal access.
 
 ## Plan a craft
 

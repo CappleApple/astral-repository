@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "BDB",
+    " G "
+  ],
+  "key": {
+    "G": "astral_repository:astral_gem",
+    "B": "minecraft:gold_ingot",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "astral_repository:builder_attunement",
+    "count": 1
+  }
+}

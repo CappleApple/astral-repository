@@ -43,6 +43,46 @@ public final class RuneDesign {
     public static int index(int rgb){return Math.max(1,((rgb>>16&255)*7/255)<<5|((rgb>>8&255)*7/255)<<2|(rgb&255)*3/255);}
     public CompoundTag save(){CompoundTag t=new CompoundTag();t.putInt("Size",size);t.putIntArray("PixelsRGB",pixels);ListTag list=new ListTag();for(Icon i:icons){CompoundTag v=new CompoundTag();v.putString("Item",i.item.toString());v.putFloat("X",i.x);v.putFloat("Y",i.y);v.putFloat("Scale",i.scale);v.putFloat("Rotation",i.rotation);list.add(v);}t.put("Icons",list);return t;}
     public static RuneDesign load(CompoundTag t){int n=t.getInt("Size");List<Icon> icons=new ArrayList<>();ListTag list=t.getList("Icons",Tag.TAG_COMPOUND);if(list.size()>MAX_ICONS)throw new IllegalArgumentException("Too many icons");for(int k=0;k<list.size();k++){var v=list.getCompound(k);icons.add(new Icon(new ResourceLocation(v.getString("Item")),v.getFloat("X"),v.getFloat("Y"),v.getFloat("Scale"),v.getFloat("Rotation")));}return t.contains("PixelsRGB",Tag.TAG_INT_ARRAY)?new RuneDesign(n,t.getIntArray("PixelsRGB"),icons):new RuneDesign(n,t.getByteArray("Pixels"),icons);}
+    /** Concentric crystal eye and signal trace on the same editable 32-pixel canvas. */
+    public static RuneDesign stockkeeper(){
+        int[] pixels=new int[32*32];
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+            int dx=Math.abs(x-15),dy=Math.abs(y-15);
+            int edge=dx+dy;
+            if(edge==14||edge==15)pixels[y*32+x]=0xffa482ff;
+            if(edge>=12&&edge<=16&&Math.min(dx,dy)<=1)pixels[y*32+x]=0xffffdf82;
+            // Stacked chevrons mark replenishment even when the floating display is hidden.
+            for(int i=0;i<3;i++)if(dx<=7&&Math.abs(y-(7+5*i+dx/2))<=1)
+                pixels[y*32+x]=i==0?0xffffedb7:i==1?0xff84f2df:0xff63a4fe;
+        }
+        return new RuneDesign(32,pixels,List.of());
+    }
+    public static RuneDesign instrument(boolean signal){
+        int[] pixels=new int[32*32];
+        int bright=signal?0xffffb269:0xff83f4e1,shade=signal?0xfffd566b:0xff9475ff;
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+            int dx=Math.abs(x-15),dy=Math.abs(y-15),r=dx*dx+dy*dy;
+            int color=0;
+            if(r>=146&&r<188&&dx>2&&dy>2)color=shade;
+            if(dx+dy==14||dx+dy==15)color=bright;
+            if(dx+dy>=11&&dx+dy<=16&&Math.min(dx,dy)<=1)color=0xffffeca9;
+            if(!signal){
+                if(dx+dy*2>=9&&dx+dy*2<=11)color=shade;
+                if(r<=10)color=bright;
+                if(dx==0&&dy<3)color=0xff443281;
+                if(x==14&&y==14)color=0xffffffff;
+            }else{
+                int wave=switch(x){
+                    case 11,12->13;case 13,14->9;case 15->15;
+                    case 16,17->21;case 18,19->17;default->15;
+                };
+                if(dx<11&&Math.abs(y-wave)<=1)color=bright;
+                if(x==15&&dy<=6||dx==3&&dy<=5&&(x<15)==(y<15))color=bright;
+            }
+            pixels[y*32+x]=color;
+        }
+        return new RuneDesign(32,pixels,List.of());
+    }
     public static RuneDesign initial(RuneLayer.Mode mode){
         int n=32;byte[] pixels=new byte[n*n];String[] glyph=RuneGlyph.pixels(RuneGlyph.id(mode).getPath());byte color=(byte)index(switch(mode){case PUSH->0xffcc88;case PULL->0x88ddff;case FILTER->0xcc88ff;});
         for(int y=0;y<7;y++)for(int x=0;x<7;x++)if(glyph[y].charAt(x)=='#')for(int dy=0;dy<3;dy++)for(int dx=0;dx<3;dx++)pixels[(y*3+dy+5)*n+x*3+dx+5]=color;

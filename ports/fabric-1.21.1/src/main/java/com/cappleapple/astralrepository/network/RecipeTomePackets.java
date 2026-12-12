@@ -23,10 +23,15 @@ public final class RecipeTomePackets {
         }, b -> new Action(b.readVarInt(), b.readVarInt(), b.readUtf(96), b.readVarInt(), b.readUtf(256), ItemStack.OPTIONAL_STREAM_CODEC.decode(b)));
         @Override public Type<Action> type() { return TYPE; }
     }
-    public record Page(int menu, int page, int total, ItemStack taught, String status, List<RecipeTomeMenu.Entry> entries) implements CustomPacketPayload {
-        public static final Type<Page> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("astral_repository", "tome_page_v2"));
+    public record Page(int menu, int page, int total, ItemStack taught, String status, List<RecipeTomeMenu.Entry> entries,
+                       String preferred) implements CustomPacketPayload {
+        public Page(int menu, int page, int total, ItemStack taught, String status, List<RecipeTomeMenu.Entry> entries) {
+            this(menu, page, total, taught, status, entries, "");
+        }
+        public static final Type<Page> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("astral_repository", "tome_page_v3"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Page> CODEC = StreamCodec.of((b, p) -> {
             b.writeVarInt(p.menu); b.writeVarInt(p.page); b.writeVarInt(p.total); ItemStack.OPTIONAL_STREAM_CODEC.encode(b, p.taught); b.writeUtf(p.status, 160);
+            b.writeUtf(p.preferred, 512);
             b.writeVarInt(p.entries.size());
             for (var entry : p.entries) {
                 b.writeResourceLocation(entry.recipe()); b.writeResourceLocation(entry.type()); ItemStack.STREAM_CODEC.encode(b, entry.output());
@@ -36,6 +41,7 @@ public final class RecipeTomePackets {
             }
         }, b -> {
             int menu = b.readVarInt(), page = b.readVarInt(), total = b.readVarInt(); ItemStack taught = ItemStack.OPTIONAL_STREAM_CODEC.decode(b); String status = b.readUtf(160);
+            String preferred = b.readUtf(512);
             int count = b.readVarInt(); if (count < 0 || count > RecipeTomeMenu.PAGE_SIZE) throw new IllegalArgumentException("Invalid tome page");
             List<RecipeTomeMenu.Entry> entries = new ArrayList<>();
             for (int i = 0; i < count; i++) {
@@ -46,7 +52,7 @@ public final class RecipeTomePackets {
                 List<ItemStack> ingredients = new ArrayList<>(); for (int slot = 0; slot < inputs; slot++) ingredients.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(b));
                 entries.add(new RecipeTomeMenu.Entry(recipe, type, output, List.copyOf(ingredients), excluded, process));
             }
-            return new Page(menu, page, total, taught, status, List.copyOf(entries));
+            return new Page(menu, page, total, taught, status, List.copyOf(entries), preferred);
         });
         @Override public Type<Page> type() { return TYPE; }
     }

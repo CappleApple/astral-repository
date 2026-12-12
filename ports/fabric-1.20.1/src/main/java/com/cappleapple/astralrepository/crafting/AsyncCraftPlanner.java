@@ -30,4 +30,25 @@ public final class AsyncCraftPlanner<K> {
         cache.put(key,result);return result;
     }
     public synchronized int cachedPlans(){return cache.size();}
+    List<CraftRecipe<K>> recipes() { return recipes; }
+
+    /** Preview work shares the bounded executor. Maximum search never touches a world or provider. */
+    public CompletableFuture<Result<K>> preview(K target, int count, boolean maximum,
+                                                Map<K, Long> stock, Set<String> processes) {
+        var items = Map.copyOf(stock);
+        var available = Set.copyOf(processes);
+        return CompletableFuture.supplyAsync(() -> {
+            if (!maximum) return calculate(new Key<>(target, count, items, available));
+            Result<K> best = calculate(new Key<>(target, 1, items, available));
+            if (best.plan() == null) return best;
+            int low = 1, high = 4096;
+            while (low < high) {
+                int mid = low + (high - low + 1) / 2;
+                var result = calculate(new Key<>(target, mid, items, available));
+                if (result.plan() == null) high = mid - 1;
+                else { low = mid; best = result; }
+            }
+            return best;
+        }, WORKERS);
+    }
 }

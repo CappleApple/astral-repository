@@ -59,7 +59,7 @@ public final class WandScreen extends Screen implements GhostIngredientScreen {
     private int resolution(){return AstralServerConfig.runeResolution.get();}
     private void load(RunePreset p){flush();draft=p;current=p.id();int size=Math.max(resolution(),p.design().size());pixels=new int[size*size];for(int y=0;y<size;y++)for(int x=0;x<size;x++)pixels[y*size+x]=p.design().argb(x,y);icons.clear();icons.addAll(p.design().icons());rules.load(p.filter(),Minecraft.getInstance().level.registryAccess());selectedIcon=-1;preview=null;undo.clear();dirty=false;name=null;search=null;rebuild();}
     private int storedSize(){return (int)Math.sqrt(pixels.length);}
-    public RunePreset snapshot(){return draft==null?null:new RunePreset(current,name==null?draft.name():name.getValue(),draft.mode(),currentDesign(),rules.save(Minecraft.getInstance().level.registryAccess()),draft.priority(),draft.enabled(),draft.cadence());}
+    public RunePreset snapshot(){return draft==null?null:new RunePreset(current,name==null?draft.name():name.getValue(),draft.mode(),currentDesign(),rules.save(Minecraft.getInstance().level.registryAccess()),draft.priority(),draft.enabled(),draft.cadence(),draft.program());}
     private RuneDesign currentDesign(){if(preview==null)preview=new RuneDesign(storedSize(),pixels,icons);return preview;}
     private void changed(){preview=null;dirty=true;saveAt=System.currentTimeMillis()+250;error="";}
     public void flush(){if(!dirty||draft==null)return;RunePreset p=snapshot();library.put(current,p);draft=p;writePreset(p);send(WandPackets.Op.SAVE,current,p.save());dirty=false;}
@@ -85,14 +85,14 @@ public final class WandScreen extends Screen implements GhostIngredientScreen {
         modeButton=button(120,54,69,18,draft.mode().title(),()->cycleMode(1));
         button(194,54,70,18,erase?"Eraser":selectedIcon>=0?"Move item":"Paint",()->{if(selectedIcon>=0){selectedIcon=-1;erase=false;}else erase=!erase;rebuild();});
         button(278,32,64,18,behavior?"Artwork":"[Artwork]",()->{flush();behavior=false;search=null;rebuild();});button(346,32,66,18,behavior?"[Rules]":"Rules",()->{flush();behavior=true;search=null;rebuild();});
-        String query=search==null?"":search.getValue();search=edit(278,55,134,18,query,v->{resultOffset=0;refresh();});search.setHint(Component.literal("Search items"));search.visible=!behavior;refresh();
+        String query=search==null?"":search.getValue();search=edit(278,55,134,18,query,v->{resultOffset=0;refresh();});search.setHint(Component.literal(behavior?"Inventory, #tag, @mod":"Search items"));search.visible=true;refresh();
         if(behavior){
             button(278,119,65,18,"Clear filter",()->{rules.clearPredicates();changed();rebuild();});button(347,119,65,18,rules.blacklist()?"Blacklist":"Whitelist",()->{rules.toggleBlacklist();changed();rebuild();});
             minimum=edit(278,158,64,18,Long.toString(rules.minimum()),v->{try{rules.setMinimum(Long.parseLong(v));changed();}catch(NumberFormatException ignored){}});
             target=edit(348,158,64,18,rules.target()==Long.MAX_VALUE?"-1":Long.toString(rules.target()),v->{try{rules.setTarget(v.isBlank()?-1:Long.parseLong(v));changed();}catch(NumberFormatException ignored){}});
             minimum.visible=target.visible=draft.mode()!=RuneLayer.Mode.FILTER;
-            priority=edit(278,196,64,18,Integer.toString(draft.priority()),v->{try{draft=new RunePreset(current,draft.name(),draft.mode(),draft.design(),draft.filter(),Integer.parseInt(v),draft.enabled(),draft.cadence());changed();}catch(NumberFormatException ignored){}});
-            button(348,196,64,18,draft.enabled()?"Enabled":"Disabled",()->{draft=new RunePreset(current,draft.name(),draft.mode(),draft.design(),draft.filter(),draft.priority(),!draft.enabled(),draft.cadence());changed();rebuild();});
+            priority=edit(278,196,64,18,Integer.toString(draft.priority()),v->{try{draft=new RunePreset(current,draft.name(),draft.mode(),draft.design(),draft.filter(),Integer.parseInt(v),draft.enabled(),draft.cadence(),draft.program());changed();}catch(NumberFormatException ignored){}});
+            button(348,196,64,18,draft.enabled()?"Enabled":"Disabled",()->{draft=new RunePreset(current,draft.name(),draft.mode(),draft.design(),draft.filter(),draft.priority(),!draft.enabled(),draft.cadence(),draft.program());changed();rebuild();});
             
         }else{
             button(278,9,134,18,"Color",()->{colorPicker=new RuneColorPicker(brush,c->{brush=c;erase=false;selectedIcon=-1;},()->colorPicker=null);colorPicker.init(minecraft,width,height);});
@@ -101,11 +101,11 @@ public final class WandScreen extends Screen implements GhostIngredientScreen {
             button(278,231,134,18,"Clear visible paint",()->{for(int y=0;y<resolution();y++)for(int x=0;x<resolution();x++)pixels[y*storedSize()+x]=0;changed();});
         }
     }
-    private void create(boolean copy){if(library.size()>=64)return;editing=true;flush();RunePreset base=copy&&draft!=null?snapshot():RunePreset.initial(RuneLayer.Mode.PUSH);RunePreset p=new RunePreset(UUID.randomUUID(),copy?base.name()+" copy":"New rune",base.mode(),base.design(),base.filter(),base.priority(),base.enabled(),base.cadence());library.put(p.id(),p);writePreset(p);send(WandPackets.Op.IMPORT,p.id(),p.save());load(p);}
+    private void create(boolean copy){if(library.size()>=64)return;editing=true;flush();RunePreset base=copy&&draft!=null?snapshot():RunePreset.initial(RuneLayer.Mode.PUSH);RunePreset p=new RunePreset(UUID.randomUUID(),copy?base.name()+" copy":"New rune",base.mode(),base.design(),base.filter(),base.priority(),base.enabled(),base.cadence(),base.program());library.put(p.id(),p);writePreset(p);send(WandPackets.Op.IMPORT,p.id(),p.save());load(p);}
     private void delete(){if(draft==null)return;flush();UUID id=current;library.remove(id);try{Files.deleteIfExists(folder.resolve(id+".json"));}catch(Exception failure){error="Cannot delete saved preset";return;}send(WandPackets.Op.DELETE,id,new CompoundTag());draft=null;current=null;name=null;editing=false;if(!library.isEmpty())load(library.values().iterator().next());else rebuild();}
     private void cycleMode(int step){
         var before=draft.mode();var next=before.cycle(step);boolean defaultArt=currentDesign().key().equals(RuneDesign.initial(before).key());
-        draft=new RunePreset(current,draft.name(),next,draft.design(),draft.filter(),draft.priority(),draft.enabled(),draft.cadence());
+        draft=new RunePreset(current,draft.name(),next,draft.design(),draft.filter(),draft.priority(),draft.enabled(),draft.cadence(),draft.program());
         if(defaultArt){var art=RuneDesign.initial(next);pixels=art.argbPixels();icons.clear();icons.addAll(art.icons());}
         changed();rebuild();
     }
@@ -124,6 +124,7 @@ public final class WandScreen extends Screen implements GhostIngredientScreen {
     }
     private void refresh(){
         if(behavior){
+            if(!search.getValue().isBlank()){results=catalogue.search(search.getValue(),RuneFilterSearch.Category.ALL);return;}
             var samples=new ArrayList<RuneFilterSearch.Option>();
             var handler=new com.cappleapple.astralrepository.platform.items.wrapper.PlayerMainInvWrapper(minecraft.player.getInventory());
             if(handler==null)handler=new com.cappleapple.astralrepository.platform.items.wrapper.PlayerMainInvWrapper(minecraft.player.getInventory());
@@ -171,7 +172,7 @@ if(in(x,y,8,34,98,192)){listOffset=com.cappleapple.astralrepository.platform.Bac
         if(draft!=null){g.fill(left+119,top+79,left+265,top+225,0xff7777aa);for(int y=0;y<18;y++)for(int x=0;x<18;x++)g.fill(left+120+x*8,top+80+y*8,left+128+x*8,top+88+y*8,(x+y)%2==0?0xff14182e:0xff202440);
             RuneDesignRenderer.draw(g,currentDesign(),resolution(),left+120,top+80,CANVAS);int[] colors=colors();for(int i=0;i<colors.length;i++){g.fill(left+120+i*16,top+231,left+135+i*16,top+247,colors[i]);if(colors[i]==brush&&!erase)g.renderOutline(left+120+i*16,top+231,15,16,0xffffffff);}
             for(int k=0;k<12&&resultOffset+k<results.size();k++){var option=results.get(resultOffset+k);int x=left+279+(k%6)*22,y=top+78+(k/6)*19;if(mx>=x&&my>=y&&mx<x+20&&my<y+18)g.fill(x-1,y-1,x+18,y+18,0x447e9eff);RuneUi.slot(g,x-1,y-1,20,mx>=x&&my>=y&&mx<x+20&&my<y+18);RuneUi.icon(g,option,x+1,y+1);}
-            if(behavior)g.drawString(font,"Inventory",left+278,top+60,0xa5b2dd,false);
+            if(behavior&&!draft.program().clauses().isEmpty())g.drawString(font,draft.program().output().text+" · "+draft.program().clauses().size()+" rules",left+13,top+223,0x8ce6ec,false);
             if(!behavior||draft.mode()!=RuneLayer.Mode.FILTER)g.drawString(font,behavior?"Reserve":"X / Y (pixels)",left+278,top+145,0xa5b2dd,false);if(behavior&&draft.mode()!=RuneLayer.Mode.FILTER)g.drawString(font,"Stock limit",left+347,top+145,0xa5b2dd,false);
             g.drawString(font,behavior?"Priority":"Size / Rotation",left+278,top+183,0xa5b2dd,false);
             if(!behavior)g.drawString(font,icons.size()+" item layers",left+278,top+219,0xa5b2dd,false);
@@ -181,7 +182,7 @@ if(in(x,y,8,34,98,192)){listOffset=com.cappleapple.astralrepository.platform.Bac
 
         }
         if(!error.isEmpty())g.drawString(font,font.plainSubstrByWidth(error,W-20),left+10,top+H+3,0xff8899,false);
-        for(int k=0;k<12&&resultOffset+k<results.size();k++){int x=left+279+(k%6)*22,y=top+78+(k/6)*19;if(mx>=x&&my>=y&&mx<x+20&&my<y+18)g.renderTooltip(font,Component.literal(results.get(resultOffset+k).name()),mx,my);}
+        for(int k=0;k<12&&resultOffset+k<results.size();k++){int x=left+279+(k%6)*22,y=top+78+(k/6)*19;if(mx>=x&&my>=y&&mx<x+20&&my<y+18)g.renderTooltip(font,Component.literal(behavior?results.get(resultOffset+k).rule():results.get(resultOffset+k).name()),mx,my);}
         if(colorPicker!=null){g.pose().pushPose();g.pose().translate(0,0,500);colorPicker.render(g,mx,my,partial);g.pose().popPose();}
     }
 }
