@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.13.0 - 2026-12-12
+
+For Minecraft 1.20.1 on Forge. Update both the server and every player’s client to 1.13.0.
+
+### Added
+
+- **Find your items.** Ctrl-click an item in the Storage Nexus to locate its containers on the pixel-art Constellations map. Trace the route in your world or check how fast supplies are coming in and going out.
+- **Plan a craft.** See missing ingredients, crafting steps and extra output before you start. Order a specific amount, top up to a total or craft as many as you can.
+- **Organize Recipe Tomes.** Search linked bookshelves, copy a tome, teach several recipes at once or pick a preferred recipe. Move urgent orders up the queue and turn on completion alerts.
+- **Keep supplies on hand.** Set stock targets in the Nexus or place a Stockkeeping Rune. Save inventory loadouts and use Builder’s Attunement to refill your hotbar.
+- **Send a courier.** Bind an Astral Manifest to a chest or barrel to deliver a building list, keep it stocked or collect overflow.
+- **See stock at a glance.** Projection Runes display live counts. Signal Runes can power redstone when supplies run low. Combine up to four conditions and copy settings between runes.
+- **Spend less time sorting.** Pin favorite items, save searches and deposit matching stacks without touching your hotbar.
+- **Share your workshop.** Name crystals, protect supplies from automation and set player permissions and crafting limits.
+
 ## 1.12.2 - 2026-11-05
 
 ### Added

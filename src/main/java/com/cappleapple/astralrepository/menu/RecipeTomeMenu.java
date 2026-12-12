@@ -74,8 +74,32 @@ public final class RecipeTomeMenu extends AbstractContainerMenu {
             status = recipe != null && exclude(recipe, action.kind() == 3)
                     ? (action.kind() == 3 ? "Recipe blocked for this tome." : "Recipe allowed for this tome.")
                     : "Inscribe an output and choose an available recipe first.";
+        } else if (action.kind() == 5) {
+            ResourceLocation recipe = ResourceLocation.tryParse(action.recipe());
+            if (recipe == null || !prefer(recipe)) return;
+            status = RecipeTomeItem.preferredRecipe(tome).isEmpty() ? "Automatic choice." : "Recipe preferred.";
         } else return;
         sendPage();
+    }
+    /** This hint ranks one recipe for the exact inscribed product. Exclusions still win. */
+    public boolean prefer(ResourceLocation id) {
+        if (!(owner instanceof ServerPlayer player) || !stillValid(owner) || owner.isSpectator()) return false;
+        boolean clear = RecipeTomeItem.preferredRecipe(tome).equals(id.toString());
+        if (!clear) {
+            var output = resolveOutput(id,player);
+            if (output.isEmpty() || !ItemStack.isSameItemSameTags(output, RecipeTomeItem.product(tome,player.level().registryAccess()))
+                    || RecipeTomeItem.excludedRecipes(tome).contains(id.toString())) return false;
+        }
+        var tag = com.cappleapple.astralrepository.platform.Backport.customData(tome);
+        if (clear) tag.remove("PreferRecipe");
+        else {
+            tag.putString("Recipe",id.toString());
+            tag.putBoolean("PreferRecipe",true);
+        }
+        tome.setTag(tag);
+        player.getInventory().setChanged();
+        player.inventoryMenu.broadcastChanges();
+        return true;
     }
     /** Resolves the current server recipe again, including after a datapack reload. Never accepts a client ItemStack. */
     public boolean inscribe(ResourceLocation recipeId) {
@@ -86,6 +110,7 @@ public final class RecipeTomeMenu extends AbstractContainerMenu {
         if (!ItemStack.isSameItemSameTags(RecipeTomeItem.product(tome, player.level().registryAccess()), output)) tag.remove("ExcludedRecipes");
         tag.put("Output", output.copyWithCount(1).save(new CompoundTag()));
         tag.putString("OutputId", BuiltInRegistries.ITEM.getKey(output.getItem()).toString());
+        if (!recipeId.toString().equals(tag.getString("Recipe"))) tag.remove("PreferRecipe");
         tag.putString("Recipe", recipeId.toString());
         tome.setTag(tag);
         player.getInventory().setChanged();
@@ -131,7 +156,8 @@ public final class RecipeTomeMenu extends AbstractContainerMenu {
         return new RecipeTomePackets.Page(containerId, selectedPage, matches.size(), RecipeTomeItem.product(tome, player.level().registryAccess()), status,
                 matches.stream().skip((long) selectedPage * PAGE_SIZE).limit(PAGE_SIZE)
                         .map(entry -> new Entry(entry.recipe(), entry.type(), entry.output(), entry.ingredients(),
-                                RecipeTomeItem.excludedRecipes(tome).contains(entry.recipe().toString()), entry.process())).toList());
+                                RecipeTomeItem.excludedRecipes(tome).contains(entry.recipe().toString()), entry.process())).toList(),
+                RecipeTomeItem.preferredRecipe(tome));
     }
     private void sendPage() { if (owner instanceof ServerPlayer player) {
         if(query.isBlank())RecipeTomePackets.send(player,new RecipeTomePackets.Page(containerId,0,0,RecipeTomeItem.product(tome,player.level().registryAccess()),"",List.of()));

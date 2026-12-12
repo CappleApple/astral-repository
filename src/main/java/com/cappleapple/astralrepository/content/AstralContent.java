@@ -64,6 +64,8 @@ public final class AstralContent {
     public static final RegistryObject<DimensionalAttunementItem> DIMENSIONAL_ATTUNEMENT = ITEMS.register("dimensional_attunement", () -> new DimensionalAttunementItem(new Item.Properties()));
 
     public static final RegistryObject<AstralNexusItem> ASTRAL_NEXUS = ITEMS.register("astral_nexus", () -> new AstralNexusItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<com.cappleapple.astralrepository.logistics.ManifestItem> ASTRAL_MANIFEST = ITEMS.register("astral_manifest", com.cappleapple.astralrepository.logistics.ManifestItem::new);
+    public static final RegistryObject<com.cappleapple.astralrepository.logistics.BuilderAttunementItem> BUILDER_ATTUNEMENT = ITEMS.register("builder_attunement", com.cappleapple.astralrepository.logistics.BuilderAttunementItem::new);
     public static final RegistryObject<RecipeTomeItem> RECIPE_TOME = ITEMS.register("recipe_tome", () -> new RecipeTomeItem(new Item.Properties().stacksTo(1)));
     public static final java.util.Optional<RegistryObject<FieldGuideItem>> FIELD_GUIDE = com.cappleapple.astralrepository.compat.PatchouliIntegration.register(ITEMS);
     public static final RegistryObject<ResonanceGogglesItem> RESONANCE_GOGGLES = ITEMS.register("resonance_goggles", () -> new ResonanceGogglesItem(new Item.Properties().stacksTo(1)));

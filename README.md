@@ -2,9 +2,9 @@
 
 Astral Repository connects workshop inventories through crystal networks, moves items, fluids, and energy, and crafts products from recipes taught to the network.
 
-The `CappleApple/forge-1.20.1` branch contains the standalone Forge edition, version 1.12.2. It builds independently of the other Minecraft and loader branches.
+The `CappleApple/forge-1.20.1` branch contains the standalone Forge edition, version 1.13.0. It builds independently of the other Minecraft and loader branches.
 
-Version 1.12.2 discovers machine recipes through shared native APIs for Industrial Foregoing, Immersive Engineering, Oritech, Create, Thermal, Ender IO, and Powah. Recipe Tomes show nearby machine conversions and byproducts. Powah requests use one real orb cycle at a time. See the [changelog](CHANGELOG.md).
+Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
 ## Installation
 
@@ -34,7 +34,7 @@ Ordinary item, fluid, and chemical deposits skip processing machines. Energy may
 
 ## Build and validation
 
-Version 1.12.2 passes 224 unit tests and its normal release build. Its actual packaged client ran hidden and muted without capturing the mouse, exercising placement, Nexus packets, Recipe Tome inscription and physical autocrafting. The tested JAR's class and resource entries match the release artifact. Installed native-mod runtime checks also cover representative Immersive Engineering, Ender IO, Thermal, and Industrial Foregoing operations on this edition. Discovery audits do not establish physical execution of every recipe or support for every addon. See the [current validation record](https://github.com/CappleApple/astral-repository/blob/main/docs/validation.md). Runtime descriptions retained below document earlier release checks.
+See the [packaged gameplay checks](https://github.com/CappleApple/astral-repository/blob/main/ports/VALIDATION.md) for this edition. The checks below describe earlier builds.
 
 Set `JAVA_HOME` to a JDK 17 installation and run:
 
@@ -45,7 +45,7 @@ Set `JAVA_HOME` to a JDK 17 installation and run:
 .\gradlew.bat -PgameplaySmoke -PoptionalRuntime runClient
 ```
 
-The Gradle 8.8 wrapper downloads public dependencies. The release JAR is `build/libs/astral_repository-1.20.1-forge-1.12.2.jar`. ForgeGradle reobfuscates it and includes the Mixin refmap. Both refmaps and the Mixin member-mapping file are retained when compilation is restored from Gradle cache.
+The Gradle 8.8 wrapper downloads public dependencies. The release JAR is `build/libs/astral_repository-1.20.1-forge-1.13.0.jar`. ForgeGradle reobfuscates it and includes the Mixin refmap. Both refmaps and the Mixin member-mapping file are retained when compilation is restored from Gradle cache.
 
 The earlier port audit passed 146 JUnit tests and 22 native Forge GameTests. Runtime checks cover all ten blocks placed through their items on all six faces, storage recovery after breaking and replacement, Nexus withdrawal/deposit and vanilla crafting/refill, Recipe Tome inscription and bookshelf discovery, completed automatic crafting with ingredient conservation, item/fluid/energy rune transfers with stock limits, capability invalidation, all thirteen base recipes, and worldgen registration. This is a focused port suite; it does not claim the original NeoForge edition's complete GameTest coverage.
 

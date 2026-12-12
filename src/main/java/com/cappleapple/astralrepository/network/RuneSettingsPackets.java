@@ -17,9 +17,9 @@ import com.cappleapple.astralrepository.platform.RegisterPayloadHandlersEvent;
 
 /** The server issues a short-lived editor session for exactly one nearby rune layer. */
 public final class RuneSettingsPackets {
-    public enum Operation { SAVE, ADD_RULE, REMOVE_RULE, CLEAR_FILTER, UNLINK, REMOVE_RUNE, TOGGLE_ITEM_DATA, AUTOSAVE, SET_MODE, SAVE_PRESET, ADD_INVENTORY, SET_CADENCE, RESET_CADENCE }
-    public record Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed,boolean accepted,RuneLayer.Mode mode,List<String> rules,int resources,RuneCadence cadence,RuneCadence defaults) implements CustomPacketPayload {
-        public Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed,boolean accepted,RuneLayer.Mode mode,List<String> rules){this(session,title,target,status,entries,all,blacklist,enabled,minimum,targetAmount,priority,closed,accepted,mode,rules,0,RuneCadence.DEFAULT,RuneCadence.DEFAULT);}
+    public enum Operation { SAVE, ADD_RULE, REMOVE_RULE, CLEAR_FILTER, UNLINK, REMOVE_RUNE, TOGGLE_ITEM_DATA, AUTOSAVE, SET_MODE, SAVE_PRESET, ADD_INVENTORY, SET_CADENCE, RESET_CADENCE, SET_PROGRAM, COPY, PASTE, PASTE_LINKS }
+    public record Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed,boolean accepted,RuneLayer.Mode mode,List<String> rules,int resources,RuneCadence cadence,RuneCadence defaults,RuneProgram program,boolean copied) implements CustomPacketPayload {
+        public Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed,boolean accepted,RuneLayer.Mode mode,List<String> rules){this(session,title,target,status,entries,all,blacklist,enabled,minimum,targetAmount,priority,closed,accepted,mode,rules,0,RuneCadence.DEFAULT,RuneCadence.DEFAULT,RuneProgram.NONE,false);}
         public Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed,boolean accepted){this(session,title,target,status,entries,false,blacklist,enabled,minimum,targetAmount,priority,closed,accepted,RuneLayer.Mode.PUSH,List.of());}
         public Page(UUID session,String title,String target,String status,List<String> entries,boolean all,boolean blacklist,boolean enabled,long minimum,long targetAmount,int priority,boolean closed){
             this(session,title,target,status,entries,all,blacklist,enabled,minimum,targetAmount,priority,closed,true);
@@ -27,8 +27,8 @@ public final class RuneSettingsPackets {
         public static final Type<Page> TYPE=new Type<>(new ResourceLocation("astral_repository","rune_settings"));
         public static final StreamCodec<FriendlyByteBuf,Page> CODEC=StreamCodec.of((b,p)->{
             b.writeUUID(p.session);b.writeUtf(p.title,32);b.writeUtf(p.target,256);b.writeUtf(p.status,256);b.writeVarInt(p.entries.size());for(String e:p.entries)b.writeUtf(e,256);
-            b.writeBoolean(p.all);b.writeBoolean(p.blacklist);b.writeBoolean(p.enabled);b.writeLong(p.minimum);b.writeLong(p.targetAmount);b.writeInt(p.priority);b.writeBoolean(p.closed);b.writeBoolean(p.accepted);b.writeEnum(p.mode);b.writeVarInt(p.rules.size());for(String rule:p.rules)b.writeUtf(rule,256);b.writeVarInt(p.resources);b.writeNbt(p.cadence.save());b.writeNbt(p.defaults.save());
-        },b->{UUID id=b.readUUID();String title=b.readUtf(32),target=b.readUtf(256),status=b.readUtf(256);int n=b.readVarInt();if(n<0||n>64)throw new IllegalArgumentException("Invalid filter size");List<String> entries=new ArrayList<>();for(int i=0;i<n;i++)entries.add(b.readUtf(256));return new Page(id,title,target,status,List.copyOf(entries),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readLong(),b.readLong(),b.readInt(),b.readBoolean(),b.readBoolean(),b.readEnum(RuneLayer.Mode.class),readRules(b),b.readVarInt(),RuneCadence.load(java.util.Objects.requireNonNull(b.readNbt())),RuneCadence.load(java.util.Objects.requireNonNull(b.readNbt())));});
+            b.writeBoolean(p.all);b.writeBoolean(p.blacklist);b.writeBoolean(p.enabled);b.writeLong(p.minimum);b.writeLong(p.targetAmount);b.writeInt(p.priority);b.writeBoolean(p.closed);b.writeBoolean(p.accepted);b.writeEnum(p.mode);b.writeVarInt(p.rules.size());for(String rule:p.rules)b.writeUtf(rule,256);b.writeVarInt(p.resources);b.writeNbt(p.cadence.save());b.writeNbt(p.defaults.save());b.writeUtf(p.program.encode(),256);b.writeBoolean(p.copied);
+        },b->{UUID id=b.readUUID();String title=b.readUtf(32),target=b.readUtf(256),status=b.readUtf(256);int n=b.readVarInt();if(n<0||n>64)throw new IllegalArgumentException("Invalid filter size");List<String> entries=new ArrayList<>();for(int i=0;i<n;i++)entries.add(b.readUtf(256));return new Page(id,title,target,status,List.copyOf(entries),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readLong(),b.readLong(),b.readInt(),b.readBoolean(),b.readBoolean(),b.readEnum(RuneLayer.Mode.class),readRules(b),b.readVarInt(),RuneCadence.load(java.util.Objects.requireNonNull(b.readNbt())),RuneCadence.load(java.util.Objects.requireNonNull(b.readNbt())),RuneProgram.decode(b.readUtf(256)),b.readBoolean());});
         private static List<String> readRules(FriendlyByteBuf b){int n=b.readVarInt();if(n<0||n>64)throw new IllegalArgumentException("Invalid filter count");List<String> result=new ArrayList<>();for(int i=0;i<n;i++)result.add(b.readUtf(256));return List.copyOf(result);}
         @Override public Type<Page> type(){return TYPE;}
     }
@@ -38,20 +38,25 @@ public final class RuneSettingsPackets {
         @Override public Type<Action> type(){return TYPE;}
     }
     private record Session(UUID token,RuneSurface surface,UUID layer,long expires,net.minecraft.nbt.CompoundTag configuration){}
+    private record Clipboard(RunePreset preset,List<RuneLayer.Target> targets){}
+    private static final Map<ServerPlayer,Clipboard> CLIPS=new WeakHashMap<>();
+    private static RunePreset preset(ServerPlayer player,RuneLayer layer){
+        return new RunePreset(UUID.randomUUID(),layer.mode().title(),layer.mode(),layer.design(),layer.filter().save(player.level().registryAccess()),layer.priority(),layer.enabled(),layer.cadence(),layer.program());
+    }
     private static final Map<ServerPlayer,Session> SESSIONS=new WeakHashMap<>();
     public static Consumer<Page> receiver=page->{};
     public static void setup(IEventBus bus){bus.addListener(RuneSettingsPackets::register);}
-    private static void register(RegisterPayloadHandlersEvent event){var registrar=event.registrar("5");registrar.playToClient(Page.TYPE,Page.CODEC,(p,c)->receiver.accept(p));registrar.playToServer(Action.TYPE,Action.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)handle(player,p);});}
+    private static void register(RegisterPayloadHandlersEvent event){var registrar=event.registrar("6");registrar.playToClient(Page.TYPE,Page.CODEC,(p,c)->receiver.accept(p));registrar.playToServer(Action.TYPE,Action.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)handle(player,p);});}
     public static void open(ServerPlayer player,RuneSurface surface,RuneLayer layer){
         if(!nearby(player,surface)||surface.get(layer.id())!=layer)return;
         player.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inventory,who)->new com.cappleapple.astralrepository.menu.RuneSettingsMenu(id,inventory),net.minecraft.network.chat.Component.literal("Rune")));
         Session session=new Session(UUID.randomUUID(),surface,layer.id(),player.serverLevel().getGameTime()+6000,configuration(surface,layer));SESSIONS.put(player,session);send(player,session,layer,"",false);
     }
     private static net.minecraft.nbt.CompoundTag configuration(RuneSurface surface,RuneLayer layer){
-        var tag=new net.minecraft.nbt.CompoundTag();tag.put("Filter",layer.filter().save(surface.getLevel().registryAccess()));tag.put("Cadence",layer.cadence().save());tag.putInt("Priority",layer.priority());tag.putBoolean("Enabled",layer.enabled());tag.putString("Mode",layer.mode().name());tag.putString("Item",layer.item().toString());
+        var tag=new net.minecraft.nbt.CompoundTag();tag.putString("Program",layer.program().encode());tag.putString("Design",layer.design().key());tag.put("Filter",layer.filter().save(surface.getLevel().registryAccess()));tag.put("Cadence",layer.cadence().save());tag.putInt("Priority",layer.priority());tag.putBoolean("Enabled",layer.enabled());tag.putString("Mode",layer.mode().name());tag.putString("Item",layer.item().toString());
         var targets=new net.minecraft.nbt.ListTag();for(var target:layer.targets())targets.add(new AnchorAddress(target.position(),target.face()).save());tag.put("Targets",targets);return tag;
     }
-    private static boolean nearby(ServerPlayer player,RuneSurface surface){return player.isAlive()&&player.serverLevel()==surface.getLevel()&&!surface.isRemoved()&&player.distanceToSqr(surface.getBlockPos().getCenter())<=Math.pow(player.getBlockReach()+1,2);}
+    private static boolean nearby(ServerPlayer player,RuneSurface surface){return player.isAlive()&&!player.isSpectator()&&player.serverLevel()==surface.getLevel()&&!surface.isRemoved()&&player.serverLevel().mayInteract(player,surface.getBlockPos())&&RuneMonitor.mayManage(surface.getLevel(),surface.address().position(),player.getUUID())&&player.distanceToSqr(surface.getBlockPos().getCenter())<=Math.pow(player.getBlockReach()+1,2);}
     public static void handle(ServerPlayer player,Action action){
         Session session=SESSIONS.get(player);if(session==null||!session.token.equals(action.session))return;
         RuneLayer layer=session.surface.get(session.layer);
@@ -61,6 +66,22 @@ public final class RuneSettingsPackets {
             send(player,session,layer,reason,true,false);return;
         }
         if(action.minimum<0||action.targetAmount<0||action.priority < -999||action.priority>999){send(player,session,layer,"Use nonnegative counts and priority from -999 to 999.",false,false);return;}
+        RuneProgram program=layer.program();
+        if(action.operation==Operation.SET_PROGRAM){
+            try{program=RuneProgram.decode(action.rule);}
+            catch(IllegalArgumentException invalid){send(player,session,layer,"Invalid rune conditions.",false,false);return;}
+        }
+        Clipboard copy=CLIPS.get(player);
+        boolean paste=action.operation==Operation.PASTE||action.operation==Operation.PASTE_LINKS;
+        if(paste && copy==null){send(player,session,layer,"Copy a rune first.",false,false);return;}
+        if(action.operation==Operation.PASTE_LINKS){
+            for(var link:copy.targets){
+                String reason=DirectRuneTransfers.targetError(session.surface,link);
+                if(reason!=null||!RuneMonitor.mayManage(session.surface.getLevel(),link.position(),player.getUUID())){
+                    send(player,session,layer,reason==null?"Target access denied.":reason,false,false);return;
+                }
+            }
+        }
         RuneCadence cadence=layer.cadence();
         try{
             if(action.operation==Operation.SET_CADENCE){String[] parts=action.rule.split(":");if(parts.length!=3)throw new IllegalArgumentException();var kind=RuneCadence.Kind.valueOf(parts[0]);if(layer.mode()==RuneLayer.Mode.FILTER||(supportedResources(session.surface)&kind.bit())==0)throw new IllegalArgumentException();var rate=new RuneCadence.Rate(Integer.parseInt(parts[1]),Integer.parseInt(parts[2]));if(!kind.permits(rate))throw new IllegalArgumentException();cadence=cadence.with(kind,rate);}
@@ -82,19 +103,31 @@ public final class RuneSettingsPackets {
             else send(player,session,layer,"The rune could not be removed.",false,false);
             return;
         }
-        layer.setCadence(cadence);var filter=layer.filter();if(filter.blacklist()!=action.blacklist)filter.toggleBlacklist();filter.setMinimum(action.minimum);filter.setTarget(action.targetAmount);layer.setPriority(action.priority);layer.setEnabled(action.enabled);
+        if(action.operation==Operation.COPY||action.operation==Operation.SAVE_PRESET){
+            try {preset(player,layer);}
+            catch(IllegalArgumentException tooLarge){
+                send(player,session,layer,"The rune is too large to copy. Remove some exact filters.",false,false);return;
+            }
+        }
+        layer.author(player.getUUID());layer.setCadence(cadence);var filter=layer.filter();if(filter.blacklist()!=action.blacklist)filter.toggleBlacklist();filter.setMinimum(action.minimum);filter.setTarget(action.targetAmount);layer.setPriority(action.priority);layer.setEnabled(action.enabled);
         String status=switch(action.operation){
             case ADD_RULE,ADD_INVENTORY->{filter.add(added.kind(),added.id(),added.exclude(),added.kind()==FilterRules.Kind.ITEM?(inventorySample.isEmpty()?heldSample(player,added.id()):inventorySample):ItemStack.EMPTY);yield "Filter rule added.";}
             case TOGGLE_ITEM_DATA->{var entry=filter.entries().get(action.index);if(entry.sample().isEmpty())filter.add(entry.kind(),entry.id(),entry.exclude(),heldSample(player,entry.id()));filter.toggleItemData(action.index);yield "Item-data matching changed.";}
             case REMOVE_RULE->{filter.remove(action.index);yield "Filter rule removed.";}
             case CLEAR_FILTER->{layer.clearFilter();yield "Filter cleared.";}
+            case SET_PROGRAM->{layer.program(program);yield "Conditions saved.";}
+            case COPY->{CLIPS.put(player,new Clipboard(preset(player,layer),layer.targets()));yield "Rune copied.";}
+            case PASTE,PASTE_LINKS->{
+                layer.paste(copy.preset,action.operation==Operation.PASTE_LINKS?copy.targets:null,player.level().registryAccess());
+                yield "Rune pasted.";
+            }
             case SET_MODE->{layer.setMode(layer.mode().cycle(action.index<0?-1:1));yield "";}
             case UNLINK->{session.surface.clearTarget(layer.id());yield "Target cleared.";}
             default->"Settings saved.";
         };
         layer.changed();
         if(action.operation==Operation.SAVE_PRESET){
-            var preset=new RunePreset(UUID.randomUUID(),layer.mode().title(),layer.mode(),layer.design(),filter.save(player.level().registryAccess()),layer.priority(),layer.enabled(),layer.cadence());
+            var preset=preset(player,layer);
             SESSIONS.remove(player);send(player,session,layer,"",true);WandPackets.openPreset(player,preset);return;
         }
         if(action.operation!=Operation.SAVE)SESSIONS.put(player,new Session(session.token,session.surface,session.layer,session.expires,configuration(session.surface,layer)));send(player,session,layer,status,action.operation==Operation.SAVE);if(action.operation==Operation.SAVE)SESSIONS.remove(player);
@@ -128,7 +161,7 @@ public final class RuneSettingsPackets {
         if(layer==null){PacketDistributor.sendToPlayer(player,new Page(session.token,"Rune","",limit(status),List.of(),false,false,false,0,Long.MAX_VALUE,0,true,accepted));return;}
         var snapshot=RunePackets.snapshot(session.surface,layer);String target=layer.target()==null?"Unlinked — use the wand to choose a container":(layer.mode()==RuneLayer.Mode.PUSH?"To ":"From ")+snapshot.targetName()+" at "+layer.target().position().pos().toShortString()+" ("+(layer.target().face()==null?"network":layer.target().face().getName())+")";
         List<String> entries=layer.filter().entries().stream().map(e->limit((e.exclude()?"Except ":"")+switch(e.kind()){case ITEM->BuiltInRegistries.ITEM.get(new ResourceLocation(e.id())).getDescription().getString();case COMPONENTS->e.sample().getHoverName().getString()+" (exact data)";case ITEM_TAG->"#"+e.id();case FLUID_TAG->"Fluid #"+e.id();case NAMESPACE->"@"+e.id();case FLUID->"Fluid: "+e.id();})).toList();
-        PacketDistributor.sendToPlayer(player,new Page(session.token,layer.mode().title()+" Rune",limit(target),limit(status),entries,layer.filter().all(),layer.filter().blacklist(),layer.enabled(),layer.filter().minimum(),layer.filter().target(),layer.priority(),closed,accepted,layer.mode(),layer.filter().entries().stream().map(RuneSettingsPackets::ruleCode).toList(),supportedResources(session.surface),layer.cadence().resolved(),RuneCadence.DEFAULT.resolved()));
+        PacketDistributor.sendToPlayer(player,new Page(session.token,layer.mode().title()+" Rune",limit(target),limit(status),entries,layer.filter().all(),layer.filter().blacklist(),layer.enabled(),layer.filter().minimum(),layer.filter().target(),layer.priority(),closed,accepted,layer.mode(),layer.filter().entries().stream().map(RuneSettingsPackets::ruleCode).toList(),supportedResources(session.surface),layer.cadence().resolved(),RuneCadence.DEFAULT.resolved(),layer.program(),CLIPS.containsKey(player)));
     }
     public static int supportedResources(RuneSurface surface){
         var level=surface.getLevel();var pos=surface.getBlockPos();var face=surface.facing();int mask=0;

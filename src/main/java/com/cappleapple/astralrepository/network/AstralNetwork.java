@@ -47,6 +47,8 @@ public final class AstralNetwork implements NetworkAccess {
     private final Set<String> failed=new HashSet<>();
     private final CraftingService crafting;
     private final NetworkPower power;
+    final NetworkPolicy policy;
+    final FlowLedger<ItemKey> ledger=new FlowLedger<>();
     private long revision,throughput,libraryRevision;
     private int roundRobin,resourceCursor;
     private boolean powered=true;
@@ -55,7 +57,7 @@ public final class AstralNetwork implements NetworkAccess {
         this.manager=manager;this.server=server;this.nodes=List.copyOf(nodes);nodeLocations=new HashSet<>();nodes.forEach(n->nodeLocations.add(n.address()));
         origin=nodes.stream().filter(n->n.kind()==NodeKind.NEXUS).findFirst().map(NetworkManager::location).orElse(NetworkManager.location(nodes.get(0)));
         nodes.forEach(n->{if(n.nearbyCoverage())scanAround(NetworkManager.location(n));else invalidate(NetworkManager.location(n));});
-        power=new NetworkPower(this);crafting=new CraftingService(this);
+        policy=new NetworkPolicy(this,server);power=new NetworkPower(this);crafting=new CraftingService(this);
     }
     private void scanAround(GlobalPos center){if(!queuedScans.add(center))return;int r=AstralConfig.coverageRange.get();scans.add(new Scan(center,BlockPos.betweenClosed(center.pos().offset(-r,-r,-r),center.pos().offset(r,r,r)).iterator()));}
     private NetworkAnchor owner(GlobalPos pos){return manager.owner(pos,nodeLocations);}
@@ -227,7 +229,7 @@ public final class AstralNetwork implements NetworkAccess {
         }
     }
     @Override public Map<ResourceKey,Long> resourceSnapshot(){
-        refreshCraftResources();Map<ResourceKey,Long> result=new LinkedHashMap<>(snapshot());Set<ResourceAlias> seen=new HashSet<>();
+        refreshCraftResources();Map<ResourceKey,Long> result=new LinkedHashMap<>(automationStock());Set<ResourceAlias> seen=new HashSet<>();
         for(var entry:resources.entrySet()){
             String id=entry.getKey();BoundResource bound=entry.getValue();if(!resourceUsable(id,bound)||!seen.add(new ResourceAlias(bound.provider.resourceType(),bound.provider.identity())))continue;
             for(var resource:craftResourceIndex.provider(id).entrySet())if(matches(bound.owner.networkExtractionFilter(),resource.getKey())){
@@ -283,7 +285,7 @@ public final class AstralNetwork implements NetworkAccess {
     }
 
     @Override public ItemStack extract(ItemKey key,int amount){return extractAt(key,amount,origin);}
-    @Override public ItemStack reserve(ItemKey key,int amount,java.util.function.BiConsumer<GlobalPos,ItemStack> receipt){return extractAt(key,amount,origin,receipt);}
+    @Override public ItemStack reserve(ItemKey key,int amount,java.util.function.BiConsumer<GlobalPos,ItemStack> receipt){return extractAt(key,(int)Math.min(amount,availableForAutomation(key)),origin,receipt);}
     @Override public int travelTicks(GlobalPos from,GlobalPos to){
         if(AstralConfig.instantAutomaticLogistics.get()||from.equals(to))return 0;
         if(!from.dimension().equals(to.dimension()))return 20;
@@ -300,9 +302,20 @@ public final class AstralNetwork implements NetworkAccess {
     public ItemStack extractAt(ItemKey key,int amount,GlobalPos destination){return extractAt(key,amount,destination,null);}
     private ItemStack extractAt(ItemKey key,int amount,GlobalPos destination,java.util.function.BiConsumer<GlobalPos,ItemStack> receipt){return extractAt(key,amount,destination,receipt,receipt==null);}
     private ItemStack extractAt(ItemKey key,int amount,GlobalPos destination,java.util.function.BiConsumer<GlobalPos,ItemStack> receipt,boolean checkRoute){
+        return extractAt(key,amount,destination,receipt,checkRoute,null);
+    }
+    public int manualLimit(ItemKey key,int amount,ServerPlayer player,GlobalPos local){
+        if(!allows(player.getUUID(),"withdraw")||local!=null&&!policy.mayWithdraw(local,player))return 0;
+        long floor=policy.manualFloor(key,player.getUUID());
+        return floor==0?amount:(int)Math.min(amount,Math.max(0,index.count(key)-floor));
+    }
+    public ItemStack withdraw(ItemKey key,int amount,ServerPlayer player,GlobalPos source){
+        return extractAt(key,manualLimit(key,amount,player,null),source,null,true,player);
+    }
+    private ItemStack extractAt(ItemKey key,int amount,GlobalPos destination,java.util.function.BiConsumer<GlobalPos,ItemStack> receipt,boolean checkRoute,ServerPlayer player){
         if(amount<=0)return ItemStack.EMPTY;ItemStack result=key.sample();result.setCount(0);
         for(String location:index.locations(key)){
-            BoundStorage bound=storages.get(location);if(!usable(bound,location)||(checkRoute&&!canRoute(bound.pos,destination))||!bound.owner.networkExtractionFilter().matches(key.sample()))continue;
+            BoundStorage bound=storages.get(location);if(!usable(bound,location)||player!=null&&!policy.mayWithdraw(bound.pos,player)||(checkRoute&&!canRoute(bound.pos,destination))||!bound.owner.networkExtractionFilter().matches(key.sample()))continue;
             long available=index.provider(location).getOrDefault(key,0L)-bound.owner.networkExtractionFilter().minimum();
             int wanted=(int)Math.min(amount-result.getCount(),Math.max(0,available));if(wanted<=0)continue;
             try{ItemStack extracted=bound.provider.extract(key,wanted,false);if(extracted.isEmpty())continue;
@@ -403,7 +416,7 @@ public final class AstralNetwork implements NetworkAccess {
         catch(RuntimeException failure){TransferRecoveryData.get(server).put(source.pos,new ItemKey(stack),stack.getCount(),true,id);quarantine(id,failure);}
     }
     private boolean usable(BoundStorage bound,String id){return bound!=null&&!failed.contains(id)&&loaded(bound.pos)&&!crafting.isProcessorAliasReserved(bound.pos)&&bound.provider.valid()&&bound.owner.enabled();}
-    private void adjustCount(String provider,ItemKey key,long delta){index.adjust(provider,key,delta);BoundStorage bound=storages.get(provider);if(bound!=null)manager.providerIdentitiesChanged(Set.of(bound.provider.identity()));}
+    private void adjustCount(String provider,ItemKey key,long delta){ledger.record(key,delta,server.getTickCount());index.adjust(provider,key,delta);BoundStorage bound=storages.get(provider);if(bound!=null)manager.providerIdentitiesChanged(Set.of(bound.provider.identity()));}
     private boolean attached(BoundStorage bound){return bound.owner.attachedTo(bound.pos);}
     private void routeItems(){
         int budget=RuneCadence.DEFAULT.rate(RuneCadence.Kind.ITEMS).amount();
@@ -584,6 +597,7 @@ public final class AstralNetwork implements NetworkAccess {
             return result;
         }
         public ItemStack extract(ItemKey key,int amount,boolean simulate){
+            amount=(int)Math.min(amount,availableForAutomation(key));
             if(!powered||amount<=0)return ItemStack.EMPTY;ItemStack result=key.sample().copyWithCount(0);
             for(String id:index.locations(key)){var bound=storages.get(id);if(bound==null||!allowed(id,bound)||!bound.owner.networkExtractionFilter().unrestricted()&&!bound.owner.networkExtractionFilter().matches(key.sample()))continue;
                 int offer=(int)Math.min(amount-result.getCount(),Math.max(0,index.provider(id).getOrDefault(key,0L)-bound.owner.networkExtractionFilter().minimum()));if(offer<=0)continue;
@@ -720,7 +734,7 @@ public final class AstralNetwork implements NetworkAccess {
             public ItemStack extract(ItemKey key,int amount,boolean simulate){
                 var network=current();if(network==null||!network.powered||amount<=0)return ItemStack.EMPTY;
                 var filter=bound.owner.networkExtractionFilter();if(!filter.matches(key.sample()))return ItemStack.EMPTY;
-                int offer=amount;
+                int offer=(int)Math.min(amount,network.availableForAutomation(key));
                 if(filter.minimum()>0)offer=(int)Math.min(offer,Math.max(0,delegate.snapshot().getOrDefault(key,0L)-filter.minimum()));
                 if(offer<=0||!simulate&&!network.power.operation(AstralConfig.transferCost.get()+offer*AstralConfig.itemCost.get()))return ItemStack.EMPTY;
                 ItemStack result=delegate.extract(key,offer,simulate);
@@ -792,6 +806,116 @@ public final class AstralNetwork implements NetworkAccess {
     public CraftingService crafting(){return crafting;}
     public void cancelPlayerJobs(ServerPlayer player){for(var job:crafting.statuses())if(job.owner().equals(player.getUUID()))crafting.cancel(job.id());}
     public boolean payForAccess(ServerPlayer player,GlobalPos nexus,boolean remote){double cost=AstralConfig.transferCost.get();if(remote){cost+=AstralConfig.remoteCost.get();if(player.level().dimension().equals(nexus.dimension()))cost+=Math.sqrt(player.distanceToSqr(nexus.pos().getCenter()))*AstralConfig.distanceCost.get();else cost+=AstralConfig.dimensionalCost.get();}return power.operation(cost);}
+    /** Single bounded view over the already discovered providers. No inventory enumeration or chunk loads. */
+    List<GlobalPos> survey(net.minecraft.nbt.CompoundTag view,GlobalPos center,ItemKey key,int seconds,UUID viewer,List<ItemKey> flowKeys){
+        var sites=new LinkedHashMap<GlobalPos,net.minecraft.nbt.CompoundTag>();
+        var edges=new ArrayList<Integer>();
+        var ids=new LinkedHashMap<GlobalPos,Integer>();
+        var now=server.getTickCount();
+        view.putInt("Jobs",activeJobs());
+        view.putInt("Stores",storageCount());
+        view.putInt("Failures",failed.size());
+        view.putBoolean("Power",powered);
+        view.putBoolean("Discovering",!dirty.isEmpty()||!scans.isEmpty());
+        view.putInt("Seconds",seconds);
+        var flow=new net.minecraft.nbt.ListTag();
+        for(var item:flowKeys){
+            var row=new net.minecraft.nbt.CompoundTag();
+            row.putString("Label",net.minecraft.util.StringUtil.truncateStringIfNecessary(item.sample().getHoverName().getString(),64,true));
+            row.putString("Item",item.id().toString());
+            row.putBoolean("Current",item.equals(key));
+            row.putLongArray("Rates",ledger.rates(item,now,seconds));flow.add(row);
+        }
+        view.put("Flow",flow);
+        if(key!=null){
+            view.putString("Focus",net.minecraft.util.StringUtil.truncateStringIfNecessary(key.sample().getHoverName().getString(),64,true));
+            view.putString("Item",key.id().toString());
+            view.putLong("Stock",index.count(key));
+            view.putLong("Floor",policy.floor(key));
+            view.putLongArray("Rates",ledger.rates(key,now,seconds));
+            view.putLongArray("Series",ledger.buckets(key,now,seconds,Math.min(30,seconds)));
+        }
+        java.util.function.BiFunction<GlobalPos,String,net.minecraft.nbt.CompoundTag> site=(pos,kind)->{
+            if(!sites.containsKey(pos)&&sites.size()>=160){view.putBoolean("Partial",true);return null;}
+            return sites.computeIfAbsent(pos,p->{
+                ids.put(p,ids.size());
+                var result=new net.minecraft.nbt.CompoundTag();
+                result.putLong("Pos",p.pos().asLong());
+                result.putString("World",p.dimension().location().toString());
+                result.putString("Kind",kind);
+                var world=server.getLevel(p.dimension());
+                String name=world!=null&&world.hasChunkAt(p.pos())?world.getBlockState(p.pos()).getBlock().getName().getString():kind;
+                if(world!=null&&world.hasChunkAt(p.pos()))result.putString("Icon",BuiltInRegistries.ITEM.getKey(world.getBlockState(p.pos()).getBlock().asItem()).toString());
+                result.putString("Name",net.minecraft.util.StringUtil.truncateStringIfNecessary(name,42,true));
+                return result;
+            });
+        };
+        site.apply(center,"NEXUS");
+        for(var node:nodes){
+            var p=NetworkManager.location(node);
+            var tag=site.apply(p,node.kind().name());if(tag==null)break;
+            var name=node.getPersistentData().getString("AstralName");
+            if(!name.isBlank())tag.putString("Name",name);
+            tag.putInt("Channel",node.channel());
+            tag.putBoolean("Anchor",true);
+        }
+        int scanned=0;
+        for(var node:nodes){
+            var pos=NetworkManager.location(node);Integer id=ids.get(pos);if(id==null)break;
+            if(scanned++<12)for(var target:manager.obstructions(node,viewer)){
+                var blocked=site.apply(target,"OFFLINE");
+                if(blocked!=null&&edges.size()<1536){
+                    blocked.putBoolean("Obstructed",true);
+                    edges.add(id);edges.add(ids.get(target));
+                }
+            }
+            for(var other:manager.adjacent(node)){
+                Integer to=ids.get(NetworkManager.location(other));
+                if(to!=null&&to>id){
+                    if(edges.size()>=1536){view.putBoolean("Partial",true);break;}
+                    edges.add(id);edges.add(to);
+                }
+            }
+            for(var target:manager.links(node.address()))if(!nodeLocations.contains(target)){
+                var warning=site.apply(target.position(),"OFFLINE");
+                if(warning!=null&&edges.size()<1536){edges.add(id);edges.add(ids.get(target.position()));}
+            }
+        }
+        for(var entry:storages.entrySet()){
+            var path=entry.getKey();var bound=entry.getValue();
+            var tag=site.apply(bound.pos,"STORE");if(tag==null)break;
+            tag.putInt("Types",index.provider(path).size());tag.putBoolean("Restricted",policy.restricted(bound.pos));
+            if(key!=null)tag.putLong("Amount",NetworkInventoryIndex.saturatingAdd(tag.getLong("Amount"),index.provider(path).getOrDefault(key,0L)));
+            if(failed.contains(path))tag.putBoolean("Fault",true);
+        }
+        for(var pos:library.keySet())if(site.apply(pos,"LIBRARY")==null)break;
+        for(var pos:workstations()){
+            if(sites.size()>=160){view.putBoolean("Partial",true);break;}
+            if(!crafting.isProcessingPosition(pos))continue;
+            var tag=site.apply(pos,"MACHINE");if(tag==null)break;
+            if(!tag.getBoolean("Anchor"))tag.putString("Kind","MACHINE");
+            tag.putBoolean("Busy",crafting.isProcessorAliasReserved(pos));
+        }
+        for(var entry:sites.entrySet()){
+            var pos=entry.getKey();var tag=entry.getValue();
+            if(tag.getBoolean("Anchor")||tag.getString("Kind").equals("OFFLINE"))continue;
+            var anchor=owner(pos);
+            Integer parent=anchor==null?null:ids.get(NetworkManager.location(anchor));
+            if(parent!=null&&edges.size()<2048){edges.add(parent);edges.add(ids.get(pos));}
+        }
+        var sky=new net.minecraft.nbt.ListTag();sky.addAll(sites.values());
+        view.put("Sites",sky);view.putIntArray("Edges",edges);
+        return List.copyOf(ids.keySet());
+    }
+    public long knowledgeRevision(){return libraryRevision;}
+    public List<GlobalPos> recipeShelves(){return library.keySet().stream().sorted(Comparator.comparing(GlobalPos::toString)).toList();}
+    public boolean allows(UUID player,String action){return policy.allows(player,action);}
+    public int jobLimit(UUID player){return policy.jobLimit(player);}
+    public long automationFloor(ItemKey key){return policy.floor(key);}
+    public long availableForAutomation(ItemKey key){return Math.max(0,index.count(key)-policy.floor(key));}
+    public Map<ItemKey,Long> automationStock(){return policy.apply(snapshot());}
+    public List<ItemKey> recentFlow(){return ledger.recent();}
+    public long[] rates(ItemKey key){return ledger.rates(key,server.getTickCount(),60);}
     public List<NetworkAnchor> nodes(){return nodes;}
     public int storageCount(){return storages.size();}
     public long capacity(){long total=0;for(var bound:storages.values())try{total=NetworkInventoryIndex.saturatingAdd(total,Math.max(0,bound.provider.capacity()));}catch(RuntimeException ignored){}return total;}

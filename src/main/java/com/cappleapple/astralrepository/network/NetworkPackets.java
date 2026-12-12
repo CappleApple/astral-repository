@@ -66,10 +66,10 @@ public final class NetworkPackets {
         public static final Type<Page> TYPE=NetworkPackets.type("page");
         public static final StreamCodec<FriendlyByteBuf,Page> CODEC=StreamCodec.of((b,p)->{
             b.writeVarInt(p.menu);b.writeVarLong(p.revision);b.writeVarLong(p.request);b.writeVarInt(p.row);b.writeVarInt(p.total);b.writeUtf(p.error,512);
-            b.writeVarInt(p.entries.size());for(var e:p.entries){com.cappleapple.astralrepository.platform.Backport.ITEM_CODEC.encode(b,e.stack());b.writeVarLong(e.count());b.writeBoolean(e.craftable());}
+            b.writeVarInt(p.entries.size());for(var e:p.entries){com.cappleapple.astralrepository.platform.Backport.ITEM_CODEC.encode(b,e.stack());b.writeVarLong(e.count());b.writeBoolean(e.craftable());b.writeBoolean(e.pinned());}
             b.writeVarInt(p.jobs.size());p.jobs.forEach(j->writeJob(b,j,false));
         },b->{int menu=b.readVarInt();long revision=b.readVarLong(),request=b.readVarLong();int row=b.readVarInt(),total=b.readVarInt();String error=b.readUtf(512);
-            int n=size(b,WINDOW_SIZE);List<NexusMenu.Entry> entries=new ArrayList<>();for(int i=0;i<n;i++)entries.add(new NexusMenu.Entry(com.cappleapple.astralrepository.platform.Backport.ITEM_CODEC.decode(b),b.readVarLong(),b.readBoolean()));
+            int n=size(b,WINDOW_SIZE);List<NexusMenu.Entry> entries=new ArrayList<>();for(int i=0;i<n;i++)entries.add(new NexusMenu.Entry(com.cappleapple.astralrepository.platform.Backport.ITEM_CODEC.decode(b),b.readVarLong(),b.readBoolean(),b.readBoolean()));
             n=size(b,MAX_JOBS);List<Job> jobs=new ArrayList<>();for(int i=0;i<n;i++)jobs.add(readJob(b,false));return new Page(menu,revision,row,total,error,entries,jobs,request);});
         @Override public Type<Page> type(){return TYPE;}
     }
@@ -108,7 +108,7 @@ public final class NetworkPackets {
         List<CountChange> counts=new ArrayList<>();
         for(int i=0;i<after.entries.size();i++){
             var a=before.entries.get(i);var b=after.entries.get(i);
-            if(!ItemStack.isSameItemSameTags(a.stack(),b.stack()))return after;
+            if(a.pinned()!=b.pinned()||!ItemStack.isSameItemSameTags(a.stack(),b.stack()))return after;
             if(a.count()!=b.count()||a.craftable()!=b.craftable())counts.add(new CountChange(i,b.count(),b.craftable()));
         }
         Map<UUID,Job> known=new HashMap<>();before.jobs.forEach(j->known.put(j.id,j));List<Job> changes=new ArrayList<>();
@@ -122,7 +122,7 @@ public final class NetworkPackets {
     public static Page reconstruct(Page baseline,Delta delta){
         if(baseline==null||baseline.menu!=delta.menu||baseline.revision!=delta.baselineRevision||delta.revision<=baseline.revision)return null;
         List<NexusMenu.Entry> entries=new ArrayList<>(baseline.entries);Set<Integer> changed=new HashSet<>();
-        for(var count:delta.counts){if(count.slot<0||count.slot>=entries.size()||count.count<0||!changed.add(count.slot))return null;var old=entries.get(count.slot);entries.set(count.slot,new NexusMenu.Entry(old.stack(),count.count,count.craftable));}
+        for(var count:delta.counts){if(count.slot<0||count.slot>=entries.size()||count.count<0||!changed.add(count.slot))return null;var old=entries.get(count.slot);entries.set(count.slot,new NexusMenu.Entry(old.stack(),count.count,count.craftable,old.pinned()));}
         Map<UUID,Job> jobs=new LinkedHashMap<>();baseline.jobs.forEach(j->jobs.put(j.id,j));
         for(Job update:delta.jobChanges){Job old=jobs.get(update.id);if(update.target.isEmpty()&&old==null)return null; jobs.put(update.id,new Job(update.id,update.target.isEmpty()?old.target:update.target,update.count,update.state,update.completed,update.total,update.active,update.detail,update.missing));}
         List<Job> ordered=new ArrayList<>();if(delta.jobOrder==null)ordered.addAll(jobs.values());else for(UUID id:delta.jobOrder){Job job=jobs.remove(id);if(job==null)return null;ordered.add(job);}
@@ -151,7 +151,7 @@ public final class NetworkPackets {
     }
     public static void setup(IEventBus bus) { bus.addListener(NetworkPackets::register); }
     private static void register(RegisterPayloadHandlersEvent event) {
-        var r=event.registrar("9");
+        var r=event.registrar("10");
         r.playToServer(Action.TYPE,Action.CODEC,(payload,context)-> { if(context.player() instanceof ServerPlayer p && p.containerMenu instanceof NexusMenu menu && menu.containerId==payload.menu) menu.action(payload); });
         r.playToServer(FillRecipe.TYPE,FillRecipe.CODEC,(payload,context)-> { if(context.player() instanceof ServerPlayer p && p.containerMenu instanceof NexusMenu menu && menu.containerId==payload.menu) menu.fillRecipe(payload); });
         r.playToServer(RecipeInventoryRequest.TYPE,RecipeInventoryRequest.CODEC,(payload,context)-> { if(context.player() instanceof ServerPlayer p && p.containerMenu instanceof NexusMenu menu && menu.containerId==payload.menu) menu.subscribeRecipeInventory(); });
