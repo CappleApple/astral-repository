@@ -48,6 +48,7 @@ public final class WorldVisuals {
             currentLevel=level;visualTicks=level==null?0:level.getGameTime();movingItems=stations=trailCursor=0;admitted=sampled=0;}
     }
     public static void add(NetworkPackets.Visual packet){
+        AtlasScreen.flight(packet);
         var world=Minecraft.getInstance().level;if(world==null)return;level(world);
         if(packet.duration()<=0||packet.path().size()<2||packet.path().size()>130)return;
         boolean detailedItem=true;
@@ -128,6 +129,10 @@ public final class WorldVisuals {
             var p=flight.packet;double age=AnimationTime.elapsed(visualTicks,flight.started,partial),t=Math.clamp(age/p.duration(),0,1);
             if(p.slot()>=-1&&p.stack().isEmpty()||(p.slot()==9&&t<.85))continue;
             Vec3 point=position(flight,t);if(!visible(event,point,camera,distance,.5))continue;
+            if(p.slot()==-5){
+                com.cappleapple.astralrepository.logistics.CourierRenderer.render(event,p,point.subtract(camera),age);
+                continue;
+            }
             if(p.slot()<=-2||p.slot()==-1&&!flight.detailedItem){visibleFlights[visible]=flight;visiblePoints[visible]=point;visibleAges[visible++]=age;continue;}
             pose.pushPose();pose.translate(point.x-camera.x,point.y-camera.y,point.z-camera.z);pose.scale(.45f,.45f,.45f);
             pose.mulPose(Axis.YP.rotationDegrees(AnimationTime.rotation(visualTicks,partial,120)));
@@ -156,6 +161,28 @@ public final class WorldVisuals {
             ResourceTransferRenderer.flush(buffers,energy);
         }
         Arrays.fill(visibleFlights,0,visible,null);Arrays.fill(visiblePoints,0,visible,null);
+        if(traceWorld.get()==mc.level && visualTicks<traceExpiry && !trace.isEmpty()){
+            var lines=buffers.getBuffer(RenderTypes.lines());
+            Vec3 previous=null;
+            for(var block:trace){
+                Vec3 point=Vec3.atCenterOf(block).subtract(camera);
+                if(previous!=null)line(lines,pose,previous,point,0x7effe9);
+                previous=point;
+            }
+            Vec3 marker=Vec3.atCenterOf(trace.getLast()).subtract(camera);
+            for(double a:new double[]{-.54,.54})for(double b:new double[]{-.54,.54}){
+                line(lines,pose,marker.add(-.54,a,b),marker.add(.54,a,b),0x6bffe8);
+                line(lines,pose,marker.add(a,-.54,b),marker.add(a,.54,b),0x6bffe8);
+                line(lines,pose,marker.add(a,b,-.54),marker.add(a,b,.54),0x6bffe8);
+            }
+            line(lines,pose,marker,marker.add(0,2.4,0),0xffdb92);
+            for(int i=0;i<8;i++){
+                double a=i*Math.PI*.25+visualTicks*.035;
+                Vec3 corner=marker.add(.4*Math.cos(a),1.6,.4*Math.sin(a));
+                line(lines,pose,marker.add(0,2.2,0),corner,0xffd890);
+                line(lines,pose,marker.add(0,1,0),corner,0xa7a3fc);
+            }
+        }
         if(GogglesEquipment.isWearing(mc.player)&&now-diagnosticsAt<60){
             var lines=buffers.getBuffer(RenderTypes.lines());
             for(var edge:diagnostics.edges())line(lines,pose,Vec3.atCenterOf(edge.from()).subtract(camera),Vec3.atCenterOf(edge.to()).subtract(camera),edge.color());
@@ -173,6 +200,13 @@ public final class WorldVisuals {
         return point.distanceToSqr(camera)<=distance&&event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(point.x-radius,point.y-radius,point.z-radius,point.x+radius,point.y+radius,point.z+radius));
     }
     private static void line(VertexConsumer vertex,PoseStack pose,Vec3 a,Vec3 b,int color){Vec3 n=b.subtract(a).normalize();for(Vec3 p:List.of(a,b))vertex.addVertex(pose.last().pose(),(float)p.x,(float)p.y,(float)p.z).setColor(color>>16&255,color>>8&255,color&255,130).setNormal(pose.last(),(float)n.x,(float)n.y,(float)n.z);}
+    private static java.lang.ref.WeakReference<Object> traceWorld=new java.lang.ref.WeakReference<>(null);
+    private static long traceExpiry;
+    private static List<net.minecraft.core.BlockPos> trace=List.of();
+    static void trace(List<net.minecraft.core.BlockPos> path){
+        traceWorld=new java.lang.ref.WeakReference<>(Minecraft.getInstance().level);
+        traceExpiry=visualTicks+600;trace=List.copyOf(path);
+    }
     private WorldVisuals(){}
 }
 

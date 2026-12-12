@@ -25,5 +25,7 @@
   "item.astral_repository.dimensional_attunement": "Dimensional Attunement",
   "trim_material.astral_repository.astral_gem": "Astral Gem",
   "tag.item.astral_repository.crystals": "Astral Crystals",
-  "tag.item.c.gems.astral": "Astral Gems"
+  "tag.item.c.gems.astral": "Astral Gems",
+  "item.astral_repository.astral_manifest": "Astral Manifest",
+  "item.astral_repository.builder_attunement": "Builder's Attunement"
 }

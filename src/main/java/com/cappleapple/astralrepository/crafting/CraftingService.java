@@ -1,5 +1,6 @@
 package com.cappleapple.astralrepository.crafting;
 
+import com.cappleapple.astralrepository.platform.WorkshopData;
 import com.cappleapple.astralrepository.AstralConfig;
 import com.cappleapple.astralrepository.api.ItemKey;
 import com.cappleapple.astralrepository.api.ResourceKey;
@@ -95,12 +96,15 @@ public final class CraftingService {
     private final Map<UUID, ExternalJob> externalJobs = new LinkedHashMap<>();
     private record Finished(JobStatus status, long until) {}
     private final ArrayDeque<Finished> history = new ArrayDeque<>();
+    private final ArrayList<UUID> queue = new ArrayList<>();
+    private static final String ALERTS = "astral_repository.craftAlerts";
     private final CraftRecoveryData recovery;
     private int ticks;
     private static final class Planning {
         final UUID id,owner;final ItemStack target;final int count,requested;final long produced;
         java.util.concurrent.Future<AsyncCraftPlanner.Result<ResourceKey>> future;
         Map<ResourceKey,Long> snapshot=Map.of();Set<String> processes=Set.of(),exclusions=Set.of();
+        String preference = "";
         AsyncCraftPlanner<ResourceKey> catalog;
         Map<String,ResourceProcessingAdapter> owners=Map.of();
         List<MissingIngredients.Missing<ResourceKey>> missing=List.of();
@@ -116,8 +120,9 @@ public final class CraftingService {
     private List<?> recipeHolders=List.of(),processingRules=List.of(),adapterStates=List.of();
     private Set<ResourceKey> catalogVariants=Set.of();
     private AsyncCraftPlanner<ResourceKey> catalog;
-    private final Map<Set<String>,AsyncCraftPlanner<ResourceKey>> filteredCatalogs=new LinkedHashMap<>(16,.75f,true){
-        @Override protected boolean removeEldestEntry(Map.Entry<Set<String>,AsyncCraftPlanner<ResourceKey>> entry){return size()>32;}
+    private record Policy(Set<String> blocked, String preferred, ItemKey product) {}
+    private final Map<Policy,AsyncCraftPlanner<ResourceKey>> filteredCatalogs=new LinkedHashMap<>(16,.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<Policy,AsyncCraftPlanner<ResourceKey>> entry){return size()>32;}
     };
     private record ProcessorProbe(ResourceProcessingAdapter adapter,CraftPlan.Node<ResourceKey> node) {}
     private List<ProcessorProbe> processorProbes=List.of();
@@ -178,11 +183,46 @@ public final class CraftingService {
                 || adapters.stream().anyMatch(adapter->adapter.isProcessingPosition(access,position)))return true;
         return processorProbes.stream().anyMatch(probe->probe.adapter().supports(access,position,probe.node()));
     }
+    private String preference(ItemStack target) {
+        return access instanceof com.cappleapple.astralrepository.network.AstralNetwork net
+                ? TomeLibrary.preference(net, new ItemKey(target)) : "";
+    }
+    private AsyncCraftPlanner<ResourceKey> worker(ItemStack target, Set<String> blocked, String preferred) {
+        if (preferred.isEmpty() && blocked.isEmpty()) return catalog;
+        var policy = new Policy(blocked, preferred, preferred.isEmpty() ? null : new ItemKey(target));
+        return filteredCatalogs.computeIfAbsent(policy, p -> {
+            var recipes = new ArrayList<CraftRecipe<ResourceKey>>();
+            for (var r : catalogRecipes) {
+                if (!RecipeExclusions.allows(r.id(), sourceRecipes(r.id()), blocked)) continue;
+                if (r.output().equals(p.product()) && !RecipeExclusions.allows(r.id(), sourceRecipes(r.id()), Set.of(preferred)))
+                    recipes.add(new CraftRecipe<>(r.id(), r.output(), r.outputCount(), r.process(), r.ingredients(),
+                            Integer.MAX_VALUE, r.durationTicks(), r.returnedSeedCount()));
+                else recipes.add(r);
+            }
+            return new AsyncCraftPlanner<>(recipes);
+        });
+    }
+    public record Preview(Map<ResourceKey,Long> stock, Map<String,ResourceProcessingAdapter> owners,
+                          List<CraftRecipe<ResourceKey>> recipes, Set<String> processes,
+                          java.util.concurrent.CompletableFuture<AsyncCraftPlanner.Result<ResourceKey>> result) {}
+    /** A detached estimate only. A subsequent request always re-plans on fresh stock. */
+    public Preview preview(ItemStack target, int count, boolean maximum) {
+        var stock = access.resourceSnapshot();
+        refreshCatalog(stock);
+        var planner = worker(target, Set.copyOf(access.excludedRecipes(target)), preference(target));
+        var available = Map.copyOf(ledger.available(stock));
+        var processes = availableProcesses();
+        return new Preview(available, capturedOwners, planner.recipes(), processes,
+                planner.preview(new ItemKey(target), count, maximum, available, processes));
+    }
+    private boolean policyChanged(Planning job) {
+        return !job.exclusions.equals(access.excludedRecipes(job.target)) || !job.preference.equals(preference(job.target));
+    }
     private void calculate(Planning job,Map<ResourceKey,Long> stock,Set<String> processes){
         job.snapshot=Map.copyOf(stock);job.processes=processes;job.catalog=catalog;job.owners=capturedOwners;
         job.exclusions=Set.copyOf(access.excludedRecipes(job.target));
-        var worker=job.exclusions.isEmpty()?catalog:filteredCatalogs.computeIfAbsent(job.exclusions,
-                excluded->new AsyncCraftPlanner<>(catalogRecipes.stream().filter(recipe->RecipeExclusions.allows(recipe.id(),sourceRecipes(recipe.id()),excluded)).toList()));
+        job.preference = preference(job.target);
+        var worker=worker(job.target,job.exclusions,job.preference);
         job.state="CALCULATING";job.missing=List.of();job.error="";
         try{job.future=worker.submit(new ItemKey(job.target),job.count,ledger.available(stock),processes);}
         catch(java.util.concurrent.RejectedExecutionException busy){job.future=null;}
@@ -190,14 +230,14 @@ public final class CraftingService {
     private void tickPlanning(){
         if(planning.isEmpty())return;
         var stock=access.resourceSnapshot();refreshCatalog(stock);var processes=availableProcesses();
-        for(var job:List.copyOf(planning.values())){
-            if(job.future==null){if(job.state.equals("CALCULATING")||job.catalog!=catalog||!job.snapshot.equals(stock)||!job.processes.equals(processes)||!job.exclusions.equals(access.excludedRecipes(job.target)))calculate(job,stock,processes);continue;}
+        for(var job:ordered(planning)){
+            if(job.future==null){if(job.state.equals("CALCULATING")||job.catalog!=catalog||!job.snapshot.equals(stock)||!job.processes.equals(processes)||policyChanged(job))calculate(job,stock,processes);continue;}
             if(!job.future.isDone())continue;
             try{
                 var result=job.future.get();job.future=null;
                 var currentStock=stock;
                 boolean staleStock=result.plan()==null?!job.snapshot.equals(stock):result.plan().reservations().entrySet().stream().anyMatch(e->currentStock.getOrDefault(e.getKey(),0L)<e.getValue());
-                if(job.catalog!=catalog||staleStock||!job.processes.equals(processes)||!job.exclusions.equals(access.excludedRecipes(job.target))){calculate(job,stock,processes);continue;}
+                if(job.catalog!=catalog||staleStock||!job.processes.equals(processes)||policyChanged(job)){calculate(job,stock,processes);continue;}
                 if(result.plan()==null){
                     var external=job.exclusions.isEmpty()?tryExternal(job.owner,job.id,job.target,job.count,result.error()):new RequestResult(false,result.error(),null);
                     if(external.accepted()){planning.remove(job.id);continue;}
@@ -261,16 +301,20 @@ public final class CraftingService {
         return com.cappleapple.astralrepository.network.LogisticsTiming.automaticOperation(() -> requestNow(player, target, count));
     }
     private RequestResult requestNow(ServerPlayer player, ItemStack target, int count) {
+        if(access instanceof com.cappleapple.astralrepository.network.AstralNetwork network && !network.allows(player.getUUID(),"craft"))
+            return new RequestResult(false,"Crafting is restricted on this network",null);
+        int limit=access instanceof com.cappleapple.astralrepository.network.AstralNetwork network?network.jobLimit(player.getUUID()):48;
         if (target.isEmpty() || count < 1 || count > 4096) return new RequestResult(false, "Choose between 1 and 4096 items", null);
         if (jobs.values().stream().filter(job -> job.owner().equals(player.getUUID())).count()
                 + externalJobs.values().stream().filter(job -> job.owner().equals(player.getUUID())).count()
-                + planning.values().stream().filter(job -> job.owner.equals(player.getUUID())).count() >= 48)
-            return new RequestResult(false, "Finish or cancel an existing request before opening more than 48 crafting jobs", null);
+                + planning.values().stream().filter(job -> job.owner.equals(player.getUUID())).count() >= limit)
+            return new RequestResult(false, "Finish or cancel an existing request before opening more than "+limit+" crafting jobs", null);
         ItemKey key = new ItemKey(target);
         if (access.exposedProducts().stream().noneMatch(stack -> !stack.isEmpty() && new ItemKey(stack).equals(key)))
             return new RequestResult(false, "Place a Recipe Tome for this product in a connected Chiseled Bookshelf", null);
         UUID id = UUID.randomUUID();
         planning.put(id,new Planning(id,player.getUUID(),target,count));
+        queue.add(id);
         return new RequestResult(true,"Calculating",id);
     }
     private RequestResult startPlanned(Planning job,CraftPlan<ResourceKey> plan){
@@ -382,6 +426,13 @@ public final class CraftingService {
         remember(new JobStatus(job.id(), job.owner(), job.target().copy(), job.count(), state, state.equals("COMPLETE") ? 1 : 0, 1, 0, message));
     }
     private void remember(JobStatus status) {
+        queue.remove(status.id());
+        if (status.state().equals("COMPLETE")) {
+            var player = access.level().getServer().getPlayerList().getPlayer(status.owner());
+            if (player != null && alerts(player))
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("✦  Crafted " + status.count() + " × ")
+                        .append(status.target().getHoverName()).withStyle(net.minecraft.ChatFormatting.AQUA), true);
+        }
         long duration=status.state().equals("COMPLETE")||status.state().equals("CANCELLED")?100:400;
         history.addFirst(new Finished(status,access.level().getServer().getTickCount()+duration));
         while(history.size()>16)history.removeLast();
@@ -399,7 +450,7 @@ public final class CraftingService {
     }
     public void tick() {
         com.cappleapple.astralrepository.network.LogisticsTiming.automaticOperation(()->{tickPlanning();return null;});
-        for (Job job : new ArrayList<>(jobs.values())) {
+        for (Job job : ordered(jobs)) {
             int available = Math.max(job.scheduler().active(), AstralConfig.parallelism.get() - activeProcessors() + job.scheduler().active());
             job.scheduler().tick(access.workstations(), available);
             recovery.put(job.id(), access.origin(), job.scheduler().recoverySnapshot());
@@ -407,6 +458,32 @@ public final class CraftingService {
         }
         tickExternal();
         if (++ticks % 100 == 0) recoverInterrupted();
+    }
+    public static boolean alerts(ServerPlayer player) { return WorkshopData.of(player).getBooleanOr(ALERTS,false); }
+    public static void toggleAlerts(ServerPlayer player) { WorkshopData.of(player).putBoolean(ALERTS, !alerts(player)); }
+    private <T> List<T> ordered(Map<UUID,T> group) {
+        if (group.isEmpty()) return List.of();
+        return queue.stream().map(group::get).filter(Objects::nonNull).toList();
+    }
+    /** Reorder only this owner's slots, without preempting processors or changing other players' turns. */
+    public void move(UUID owner, UUID id, boolean first) {
+        var ids = new ArrayList<UUID>();
+        for (var key : queue) {
+            if (planning.containsKey(key) && planning.get(key).owner.equals(owner)
+                    || jobs.containsKey(key) && jobs.get(key).owner().equals(owner)) ids.add(key);
+        }
+        if (!ids.remove(id)) return;
+        ids.add(first ? 0 : ids.size(), id);
+        var mine = new HashSet<>(ids);
+        var replacements = ids.iterator();
+        queue.replaceAll(key -> mine.contains(key) ? replacements.next() : key);
+    }
+    public List<JobStatus> journal(UUID owner) {
+        var current = new HashMap<UUID, JobStatus>();
+        for (var status : statuses()) if (owner.equals(status.owner())) current.put(status.id(),status);
+        var visible = new ArrayList<>(ordered(current));
+        for (var item : history) if (owner.equals(item.status().owner())) visible.add(item.status());
+        return visible;
     }
     /** User cancellation is authorized by both the active menu and this job owner check. */
     public boolean cancel(UUID id, UUID owner) {
@@ -429,6 +506,14 @@ public final class CraftingService {
         return true;
     }
     public void cancelAll() { for(UUID id:List.copyOf(planning.keySet()))cancel(id); for (UUID id : List.copyOf(jobs.keySet())) cancel(id); for (UUID id : List.copyOf(externalJobs.keySet())) cancel(id); }
+    /** Exact outputs already on order, including unresolved planning and external requests. */
+    public Map<ItemKey,Long> pendingProducts() {
+        Map<ItemKey,Long> result=new HashMap<>();
+        planning.values().forEach(job->result.merge(new ItemKey(job.target), (long)job.requested, Long::sum));
+        jobs.values().forEach(job->result.merge(new ItemKey(job.target()), (long)job.count(), Long::sum));
+        externalJobs.values().forEach(job->result.merge(new ItemKey(job.target()), (long)job.count(), Long::sum));
+        return result;
+    }
     public List<JobStatus> statuses() {
         List<JobStatus> result = new ArrayList<>();
         planning.values().forEach(job->result.add(job.status()));
@@ -443,6 +528,7 @@ public final class CraftingService {
         planning.values().stream().filter(job->job.owner.equals(owner)).forEach(job->result.add(job.status()));
         jobs.values().stream().filter(job->job.owner().equals(owner)).forEach(job->result.add(status(job)));
         externalJobs.values().stream().filter(job->job.owner().equals(owner)).forEach(job->result.add(new JobStatus(job.id(),job.owner(),job.target().copy(),job.count(),"EXTERNAL",0,1,1,job.provider().id())));
+        result.sort(Comparator.comparingInt(job -> queue.indexOf(job.id())));
         long now=access.level().getServer().getTickCount();
         history.stream().filter(finished->finished.until()>now&&finished.status().owner().equals(owner)).forEach(finished->result.add(finished.status()));
         return List.copyOf(result);

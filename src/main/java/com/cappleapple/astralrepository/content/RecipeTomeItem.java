@@ -1,7 +1,6 @@
 package com.cappleapple.astralrepository.content;
 
 import com.cappleapple.astralrepository.menu.RecipeTomeMenu;
-import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -28,6 +27,17 @@ public final class RecipeTomeItem extends Item {
     }
     public static ItemStack product(ItemStack tome, HolderLookup.Provider registries) {
         return com.cappleapple.astralrepository.port.NbtCodecs.item(registries, tome.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompoundOrEmpty("Output"));
+    }
+    public static String preferredRecipe(ItemStack tome) {
+        var data = tome.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return data.getBooleanOr("PreferRecipe",false) ? data.getStringOr("Recipe","") : "";
+    }
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> lines, TooltipFlag flag) {
+        var data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!data.getStringOr("Collection","").isBlank())
+            lines.accept(Component.literal(data.getStringOr("Collection","")).withColor(0xb4b9ff));
+        if (data.getBooleanOr("PreferRecipe",false))
+            lines.accept(Component.literal("Preferred recipe").withColor(0xffd08a));
     }
     /** Recipe IDs excluded from every path to this tome's taught output. */
     public static java.util.Set<String> excludedRecipes(ItemStack tome) {
