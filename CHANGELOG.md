@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.1 - 2026-12-12
+
+For Minecraft 1.20.1 on Forge.
+
+### Fixed
+
+- Crafting completion alerts no longer switch off when you die and respawn. Your saved setting from 1.13.0 carries over.
+
 ## 1.13.0 - 2026-12-12
 
 For Minecraft 1.20.1 on Forge. Update both the server and every player’s client to 1.13.0.
