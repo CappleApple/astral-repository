@@ -1,12 +1,12 @@
 # Astral Repository — Fabric 1.21.1
 
-A magical storage and automation network for Minecraft 1.21.1. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This is Astral Repository **1.13.0**, on branch `CappleApple/fabric-1.21.1`.
+A magical storage and automation network for Minecraft 1.21.1. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This is Astral Repository **1.13.2**, on branch `CappleApple/fabric-1.21.1`.
 
 Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
 ## Installation
 
-Install `astral_repository-1.13.0-1.21.1-fabric.jar` on the client and server. Requires **Minecraft 1.21.1**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.116.17+1.21.1**, and **Java 21**. Configuration, energy, and applicable model libraries are bundled in the mod JAR.
+Install `astral_repository-1.13.2-1.21.1-fabric.jar` on the client and server. Requires **Minecraft 1.21.1**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.116.17+1.21.1**, and **Java 21**. Configuration, energy, and applicable model libraries are bundled in the mod JAR.
 
 Trinkets enables the goggles face slot; goggles also work in the normal helmet slot. Patchouli enables the Astral Field Guide. EMI adds recipe and menu integration, and Jade adds block information. These optional mods are not bundled. The explicit Refined Storage Fabric 1.21.1 adapter was not exercised with a complete optional storage network during these checks.
 
@@ -31,7 +31,7 @@ Run Gradle with **JDK 21**.
 .\gradlew.bat test build
 ```
 
-On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-1.21.1-1.13.0.jar`. All source sets and resources are inside this branch; no sibling checkout is required.
+On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-1.21.1-1.13.2.jar`. All source sets and resources are inside this branch; no sibling checkout is required.
 
 ## Validation
 
