@@ -2,7 +2,7 @@
 
 A magical storage and automation network: place crystals around a workshop, teach a bookshelf the products you want, and let the network find storage, route resources, and coordinate ordinary workstations.
 
-This branch builds Astral Repository **1.13.0** for **Minecraft 26.2**, **NeoForge 26.2.0.88 or newer within Minecraft 26.2**, and **Java 25**. Install the matching JAR on both the client and server. No additional mod is required.
+This branch builds Astral Repository **1.13.2** for **Minecraft 26.2**, **NeoForge 26.2.0.88 or newer within Minecraft 26.2**, and **Java 25**. Install the matching JAR on both the client and server. No additional mod is required.
 
 Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
@@ -20,7 +20,7 @@ Use Java 25 to run the included Gradle wrapper:
 
 On Linux or macOS, use `./gradlew test build`.
 
-The installable JAR is `build/libs/astral_repository-26.2-neoforge-1.13.0.jar`.
+The installable JAR is `build/libs/astral_repository-26.2-neoforge-1.13.2.jar`.
 
 ## Source and validation
 

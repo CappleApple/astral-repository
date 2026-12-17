@@ -102,6 +102,21 @@ final class PreparedTransferPath {
         return new Vec3(x, y, z);
     }
 
+    /** A tick spanning a spline or variation knot must use the original piecewise sampler. */
+    boolean singlePiece(long age, int packetDuration) {
+        if (age < 0 || age >= packetDuration) return false;
+        long start = age * duration;
+        int low = 0, high = legEnds.length - 1;
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (start < (long) legEnds[middle] * packetDuration) high = middle;
+            else low = middle + 1;
+        }
+        long end = (long) legEnds[low] * packetDuration;
+        long middle = end * 2 - (long) legTicks(low) * packetDuration;
+        return start + duration <= end && (start * 2 >= middle || (start + duration) * 2 <= middle);
+    }
+
     private int legTicks(int leg) {
         return legEnds[leg] - (leg == 0 ? 0 : legEnds[leg - 1]);
     }
