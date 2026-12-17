@@ -1,12 +1,12 @@
 # Astral Repository — Fabric 26.3
 
-A magical storage and automation network for Minecraft 26.3. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This branch contains Astral Repository 1.13.0 for Fabric.
+A magical storage and automation network for Minecraft 26.3. Crystals connect nearby storage, relay resources, and coordinate crafting through ordinary workstations. This branch contains Astral Repository 1.13.2 for Fabric.
 
 Open the Storage Nexus and Ctrl-click an item to locate its containers on the Constellations map. Use the toolbar to preview a craft, browse your Recipe Tomes or set stock targets. See the [workshop guides](https://github.com/CappleApple/astral-repository#workshop-controls-in-1130) and the [changelog](CHANGELOG.md).
 
 ## Installation
 
-Install `astral_repository-1.13.0-26.3-fabric.jar` on both the client and server. Requires Minecraft **26.3**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.161.0+26.3**, and **Java 25**. Configuration and energy libraries are bundled in the mod JAR.
+Install `astral_repository-1.13.2-26.3-fabric.jar` on both the client and server. Requires Minecraft **26.3**, **Fabric Loader 0.19.5 or newer**, **Fabric API 0.161.0+26.3**, and **Java 25**. Configuration and energy libraries are bundled in the mod JAR.
 
 JEI 31.1.0.12 beta (with MezzConfig 0.5.12 beta) and Jade 26.3.1 were installed during gameplay checks. These integrations are optional. No public Patchouli, EMI or Trinkets build was available for this target during validation; goggles work in the helmet slot. Tests with these integrations do not establish compatibility with every modpack.
 
@@ -31,7 +31,7 @@ Run Gradle with JDK 25:
 .\gradlew.bat test build
 ```
 
-On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-26.3-1.13.0.jar`. Release builds must omit `-PclientSmoke`.
+On Linux or macOS, use `./gradlew test build`. The output is `build/libs/astral_repository-fabric-26.3-1.13.2.jar`. Release builds must omit `-PclientSmoke`.
 
 The base sources and tests live in `support/fabric-common/src/`. `tools/modern-26.3.gradle` generates the target sources. Overrides in `src/overrides/java/` take precedence over `support/minecraft263-overrides/src/main/java/`, then the base sources. Edit those inputs, not the generated Java files.
 

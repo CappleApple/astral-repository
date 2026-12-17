@@ -10,6 +10,7 @@ import java.util.*;
 import net.minecraft.client.Minecraft;
 
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import com.cappleapple.astralrepository.platform.client.event.*;
 import org.joml.Vector3f;
@@ -17,17 +18,40 @@ import org.joml.Vector3f;
 /** Cosmetic preview of server-resolved routes. Only the actively held binding wand displays them. */
 public final class BindingPreviewRenderer {
     private static BindingPreviewPackets.Preview preview=BindingPreviewPackets.Preview.EMPTY;
-    private static List<List<Vec3>> curves=List.of();
+    private static final double GLOW_WIDTH = .035;
+    private static List<Curve> curves=List.of();
     private static Object level;
     private static long received;
     public static int renderedSegments;
     public static long emittedParticles;
+    // Cache camera-independent geometry only. A ribbon can cross the view with both endpoints outside it.
+    private record Curve(Vec3[] points,Vec3[] tangents,AABB[] segments,AABB bounds) {
+        static Curve prepare(NetworkPackets.Visual path) {
+            int steps = Math.min(256, Math.max(24, path.path().size() * 12));
+            var points = new Vec3[steps + 1];
+            var tangents = new Vec3[steps + 1];
+            var segments = new AABB[steps];
+            for (int i = 0; i <= steps; i++) points[i] = TransferVisuals.position(path, i / (double) steps);
+            for (int i = 0; i <= steps; i++)
+                tangents[i] = points[Math.min(steps, i + 1)].subtract(points[Math.max(0, i - 1)]);
+            AABB bounds = new AABB(points[0], points[0]);
+            for (int i = 0; i < steps; i++) {
+                segments[i] = new AABB(points[i], points[i + 1]).inflate(GLOW_WIDTH);
+                bounds = bounds.minmax(segments[i]);
+            }
+            return new Curve(points, tangents, segments, bounds);
+        }
+
+        Vec3 side(int index,Vec3 relative,Vec3 previous) {
+            Vec3 side = relative.cross(tangents[index]).normalize();
+            if (side.lengthSqr() < .001) return previous;
+            return side.dot(previous) < 0 ? side.scale(-1) : side;
+        }
+    }
+
     public static void update(BindingPreviewPackets.Preview value){
         var mc=Minecraft.getInstance();
-        if(level!=mc.level||!preview.equals(value))curves=value.paths().stream().map(path->{
-            int steps=Math.min(256,Math.max(24,path.path().size()*12));List<Vec3> points=new ArrayList<>();
-            for(int i=0;i<=steps;i++)points.add(TransferVisuals.position(path,i/(double)steps));return List.copyOf(points);
-        }).toList();
+        if(level!=mc.level||!preview.equals(value))curves=value.paths().stream().map(Curve::prepare).toList();
         preview=value;level=mc.level;received=mc.level==null?0:mc.level.getGameTime();
     }
     public static BindingPreviewPackets.Preview active(){
@@ -40,6 +64,7 @@ public final class BindingPreviewRenderer {
         var normal=Vec3.atLowerCornerOf(state.particleFace().getUnitVec3i());
         var right=Math.abs(normal.y)>.5?new Vec3(1,0,0):normal.cross(new Vec3(0,1,0)).normalize();var up=normal.cross(right);
         var point=state.particleOrigin().add(normal.scale(.025)).add(right.scale((mc.level.getRandom().nextDouble()-.5)*.08)).add(up.scale((mc.level.getRandom().nextDouble()-.5)*.08));int color=state.color();
+        if (!EffectVisibility.particle(point, .15)) return;
         mc.level.addParticle(new DustParticleOptions(color,.45f),
                 point.x,point.y,point.z,normal.x*.006,normal.y*.006+.008,normal.z*.006);emittedParticles++;
     }
@@ -47,20 +72,25 @@ public final class BindingPreviewRenderer {
         
         renderedSegments=0;var state=active();if(state.rune()==null)return;
         var mc=Minecraft.getInstance();var buffers=event.buffers();var type=BindingBeamRenderType.BEAM;var vertex=buffers.getBuffer(type);var camera=event.getCamera().position();
-        for(int path=0;path<curves.size();path++){
-            var points=curves.get(path);int color=state.paths().get(path).color();
-            List<Vec3> sides=new ArrayList<>(points.size());Vec3 previousSide=Vec3.ZERO;
-            for(int i=0;i<points.size();i++){
-                Vec3 tangent=points.get(Math.min(points.size()-1,i+1)).subtract(points.get(Math.max(0,i-1)));
-                Vec3 side=points.get(i).subtract(camera).cross(tangent).normalize();
-                if(side.lengthSqr()<.001)side=previousSide;
-                else if(previousSide.lengthSqr()>0&&side.dot(previousSide)<0)side=side.scale(-1);
-                sides.add(side);previousSide=side;
-            }
-            for(int i=1;i<points.size();i++){
-                Vec3 a=points.get(i-1).subtract(camera),b=points.get(i).subtract(camera);if(a.lengthSqr()>65536&&b.lengthSqr()>65536)continue;
-                ribbon(vertex,event.getPoseStack(),a,b,sides.get(i-1).scale(.035),sides.get(i).scale(.035),color,45);
-                ribbon(vertex,event.getPoseStack(),a,b,sides.get(i-1).scale(.008),sides.get(i).scale(.008),color,210);renderedSegments++;
+        var frustum = event.getFrustum();
+        for (int path = 0; path < curves.size(); path++) {
+            var curve = curves.get(path);
+            if (curve.bounds.distanceToSqr(camera) > 256 * 256 || frustum != null && !frustum.isVisible(curve.bounds)) continue;
+            int color = state.paths().get(path).color();
+            Vec3 end = null, endSide = Vec3.ZERO;
+            for (int i = 0; i < curve.segments.length; i++) {
+                var bounds = curve.segments[i];
+                if (bounds.distanceToSqr(camera) > 256 * 256 || frustum != null && !frustum.isVisible(bounds)) {
+                    end = null;
+                    continue;
+                }
+                Vec3 start = end == null ? curve.points[i].subtract(camera) : end;
+                Vec3 startSide = end == null ? curve.side(i, start, Vec3.ZERO) : endSide;
+                end = curve.points[i + 1].subtract(camera);
+                endSide = curve.side(i + 1, end, startSide);
+                ribbon(vertex,event.getPoseStack(),start,end,startSide.scale(GLOW_WIDTH),endSide.scale(GLOW_WIDTH),color,45);
+                ribbon(vertex,event.getPoseStack(),start,end,startSide.scale(.008),endSide.scale(.008),color,210);
+                renderedSegments++;
             }
         }
         buffers.endBatch(type);

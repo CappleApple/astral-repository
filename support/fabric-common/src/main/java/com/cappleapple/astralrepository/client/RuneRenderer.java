@@ -19,6 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import com.cappleapple.astralrepository.platform.ModList;
 import com.cappleapple.astralrepository.platform.client.event.RenderGuiEvent;
@@ -105,10 +106,29 @@ public final class RuneRenderer {
         
         rendered=0;if(!current())faces=List.of();var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null)return;var pose=event.getPoseStack();var buffers=event.buffers();
         var vertex=buffers.getBuffer(RenderTypes.entityTranslucent(WHITE));Vec3 camera=event.getCamera().position();var hovered=hover();var selected=RuneProgramming.selection(mc.player.getMainHandItem());
-        for(var face:faces){if(Vec3.atCenterOf(face.pos()).distanceToSqr(camera)>4096)continue;boolean inspect=visible(face);var cells=cells(face);
-            for(int i=0;i<cells.size();i++){var cell=cells.get(i);var layer=face.layers().get(i);var origin=cell.center().subtract(camera);
-                if(!inspect&&!layer.signal()&&layer.display().isEmpty())continue;
-                if(!layer.display().isEmpty()){
+        var frustum = event.getFrustum();
+        EffectVisibility.begin(frustum, camera);
+        for (var face : faces) {
+            var center = Vec3.atCenterOf(face.pos());
+            // Leave room for floating labels and halos before resolving the host shape and cell layout.
+            if (center.distanceToSqr(camera) > 64 * 64 || frustum != null && !frustum.isVisible(AABB.ofSize(center, 4, 4, 4))) continue;
+            boolean inspect = visible(face);
+            if (!inspect && face.layers().stream().noneMatch(layer -> layer.signal() || !layer.display().isEmpty())) continue;
+            var cells = cells(face);
+            for (int i = 0; i < cells.size(); i++) {
+                var cell = cells.get(i);
+                var layer = face.layers().get(i);
+                boolean display = !layer.display().isEmpty();
+                if (!inspect && !layer.signal() && !display) continue;
+                var origin = cell.center().subtract(camera);
+                boolean highlight = hovered != null && hovered.layer().id().equals(layer.id())
+                        || selected != null && layer.id().equals(selected.layer());
+                boolean project = display && origin.lengthSqr() <= 24 * 24 && origin.dot(cell.normal()) <= 0;
+                if (display && !project && !highlight) continue;
+                double radius = project ? 1.0 : cell.size() * .6 + .01;
+                if (frustum != null && !frustum.isVisible(AABB.ofSize(cell.center(), radius * 2, radius * 2, radius * 2))) continue;
+                if (!inspect && EffectVisibility.hidden(cell.center(), radius)) continue;
+                if (project) {
                     buffers.endBatch(RenderTypes.entityTranslucent(WHITE));
                     RuneProjectionRenderer.render(event,cell,layer,face.layers().size()==1);
                     vertex=buffers.getBuffer(RenderTypes.entityTranslucent(WHITE));
@@ -123,7 +143,14 @@ public final class RuneRenderer {
                         rectangle(vertex,pose,cell,origin,half*j-t*.45,half*k+2*t,.9*t,4*t,0xffdf97);
                     }
                 }
-                if(hovered!=null&&hovered.layer().id().equals(layer.id())||selected!=null&&layer.id().equals(selected.layer())){double half=cell.size()*0.46,stroke=Math.max(0.004,cell.size()*0.028);Vec3 front=origin.add(cell.normal().scale(0.001));rectangle(vertex,pose,cell,front,-half,half,half*2,stroke,0xFFFFFF);rectangle(vertex,pose,cell,front,-half,-half+stroke,half*2,stroke,0xFFFFFF);rectangle(vertex,pose,cell,front,-half,half,stroke,half*2,0xFFFFFF);rectangle(vertex,pose,cell,front,half-stroke,half,stroke,half*2,0xFFFFFF);}
+                if (highlight) {
+                    double half=cell.size()*0.46,stroke=Math.max(0.004,cell.size()*0.028);
+                    Vec3 front=origin.add(cell.normal().scale(0.001));
+                    rectangle(vertex,pose,cell,front,-half,half,half*2,stroke,0xFFFFFF);
+                    rectangle(vertex,pose,cell,front,-half,-half+stroke,half*2,stroke,0xFFFFFF);
+                    rectangle(vertex,pose,cell,front,-half,half,stroke,half*2,0xFFFFFF);
+                    rectangle(vertex,pose,cell,front,half-stroke,half,stroke,half*2,0xFFFFFF);
+                }
                 rendered++;
             }
         }

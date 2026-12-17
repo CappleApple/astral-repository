@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.2 - 2026-12-16
+
+### Changed
+
+- Busy networks now do less work each frame to show moving items and resource trails.
+- Transfers skip drawing and stop spawning particles when you look away or a solid wall fully blocks your view. Look back and you'll see items where they are on the route.
+- Wand previews and rune displays skip parts outside your view.
+
+Transfer speeds and item counts are unchanged.
+
 ## 1.13.0 - 2026-12-12
 
 For Minecraft 26.3 on Fabric. Update both the server and every player’s client to 1.13.0. Install Fabric API on both sides.
