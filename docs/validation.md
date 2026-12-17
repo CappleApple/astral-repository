@@ -1,5 +1,17 @@
 # Validation record
 
+## 1.13.2 transfer rendering
+
+The NeoForge 1.21.1 development client circulated items between 256 pairs of barrels. At 32,768 items delivered per tick and 655,360 in transit, the standard renderer tracked up to 2,688 animations. Facing away or blocking the view with a stone wall reduced item draws and new transfer particle emissions to zero. Turning back restored up to 128 full models and 2,560 icons. All three views maintained about 20 server ticks per second. Stored and pending items reconciled at every phase boundary.
+
+The checks passed with the standard renderer, Sodium 0.8.13 with Lithium 0.15.4 and AsyncParticles 21.1.4.4, and Sodium with Iris 1.8.14-beta.1 and Complementary Unbound r5.9.3. A final run with all four mods and the shader pack together also passed. Iris reported an active pack and warnings about unavailable biome and End uniforms. The shader test covered the Overworld. The eight editions passed 1,963 unit tests in total. The full FPS and shader checks covered NeoForge 1.21.1.
+
+Each port's gameplay test also checks for completed background work and particle emissions in a rendered world. The 1.20.1 clients and Fabric 1.21.1 display item models, icons and an energy sprite together. The 26.x clients exercise both transparency modes with item icons, resource sprites and a binding beam.
+
+Run `gradlew.bat runClientSmoke -PtransferFps` alone for the full workload. For the shorter visibility check, install Sodium and the desired companion mods in `run-transfer-fps/mods/` and add `-PtransferFpsCompat`. Enable a shader pack in that instance if Iris is installed. The check requires Sodium at runtime and verifies that Iris has an active pack when present. Results go to `build/transfer-fps/latest/`.
+
+Separate checks exercised 20,000 cosmetic offers (`-PtransferStress`), falling trails and glass destinations (`-PresourceArrivalOnly`), and wand beams and unbound rune particles (`-PfeedbackOnly`). Run each flag separately with `gradlew.bat runClientSmoke`.
+
 ## 1.13.0 checks - 2026-12-12
 
 The original NeoForge 1.21.1 build passed 242 unit tests and 309 GameTests. Its packaged client exercised the workshop screens, and its dedicated server completed a reload and save. The [seven ports](../ports/VALIDATION.md#1130-checks---2026-12-12) passed another 1,712 unit tests. Each packaged client opened Constellations, the Library and Supplies, then returned to the linked Nexus for gameplay checks.

@@ -28,6 +28,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.ForgeHooksClient;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -35,7 +37,61 @@ import org.joml.Vector3f;
 final class TransferItemSprites extends RenderType {
     private static final int MAX_MESHES = 256, MAX_IDENTITIES = 8192, MAX_QUADS = 8, MAX_NEW_MESHES = 4, MAX_MODEL_RESOLUTIONS = 16;
     private static final Direction[] DIRECTIONS = Direction.values();
-    private record Mesh(float[] coordinates, int[] colors) { int vertices() { return colors.length; } }
+    // The icon pass shares a camera and parent transform. Keep frame scratch on the client thread.
+    private static final Billboard BILLBOARD = new Billboard();
+    private static final class Billboard {
+        final Matrix4f parent = new Matrix4f(), basis = new Matrix4f();
+        final Quaternionf rotation = new Quaternionf();
+        final Vector3f forward = new Vector3f(), center = new Vector3f(), normal = new Vector3f(), offset = new Vector3f();
+        boolean ready;
+        float scale;
+        long revision;
+
+        void place(PoseStack.Pose pose, Quaternionf camera, float size, Vec3 position) {
+            if (!ready || scale != size * 2 || !rotation.equals(camera) || !parent.equals(pose.pose())) {
+                parent.set(pose.pose());
+                rotation.set(camera);
+                basis.set(parent).rotate(camera);
+                new Matrix3f().rotation(camera).transform(0, 0, 1, forward);
+                scale = size * 2;
+                revision++;
+                ready = true;
+            }
+            parent.transformPosition((float)position.x, (float)position.y, (float)position.z, center);
+            pose.normal().transform(forward.x, forward.y, forward.z, normal);
+        }
+
+        // The parent translation belongs to the center only. The offsets are directions.
+        void project(float[] coordinates, float[] offsets, int target) {
+            for (int i = 0; i < coordinates.length; i += 5) {
+                basis.transformDirection(coordinates[i] * scale, coordinates[i + 1] * scale, coordinates[i + 2] * scale, offset);
+                offsets[target++] = offset.x;
+                offsets[target++] = offset.y;
+                offsets[target++] = offset.z;
+            }
+        }
+    }
+
+    private static final class Mesh {
+        private final float[] offsets;
+        private long revision;
+        final float[] coordinates;
+        final int[] colors;
+        Mesh(float[] coordinates, int[] colors) {
+            this.coordinates = coordinates;
+            this.colors = colors;
+            offsets = new float[colors.length * 3];
+        }
+        int vertices() { return colors.length; }
+
+        float[] offsets() {
+            if (revision != BILLBOARD.revision) {
+                BILLBOARD.project(coordinates, offsets, 0);
+                revision = BILLBOARD.revision;
+            }
+            return offsets;
+        }
+    }
     private record Base(BakedModel model, Mesh fallback) {}
     private static final class Lookup {
         final ItemKey key;
@@ -61,7 +117,10 @@ final class TransferItemSprites extends RenderType {
                     .setOverlayState(OVERLAY).setOutputState(PARTICLES_TARGET).setWriteMaskState(TransferRenderPass.SPRITE_WRITE).createCompositeState(false));
     private static int buildsRemaining, resolutionsRemaining, modelResolutions, renderedVertices, identitiesRemaining;
 
-    static void beginFrame() { identitiesRemaining = 128; buildsRemaining = MAX_NEW_MESHES; resolutionsRemaining = MAX_MODEL_RESOLUTIONS; modelResolutions = 0; renderedVertices = 0; }
+    static void beginFrame() {
+        BILLBOARD.ready = false;
+        identitiesRemaining = 128; buildsRemaining = MAX_NEW_MESHES; resolutionsRemaining = MAX_MODEL_RESOLUTIONS; modelResolutions = 0; renderedVertices = 0;
+    }
     static int renderedVertices() { return renderedVertices; }
     static int modelResolutions() { return modelResolutions; }
     static void clearCache() { MESHES.clear(); BASES.clear(); IDENTITIES.clear(); IDENTITY_ORDER.clear(); buildsRemaining = 0; resolutionsRemaining = 0; modelResolutions = 0; }
@@ -72,16 +131,18 @@ final class TransferItemSprites extends RenderType {
         if (stack.isEmpty()) return false;
         Mesh mesh = mesh(stack); if (mesh == null) return false;
         var vertices = buffers.getBuffer(MATERIAL);
-        poses.pushPose(); poses.translate(position.x, position.y, position.z); poses.mulPose(camera);
-        float scale = size * 2;
+        BILLBOARD.place(poses.last(), camera, size, position);
+        float[] offsets = mesh.offsets();
+        Vector3f center = BILLBOARD.center, normal = BILLBOARD.normal;
         for (int i = 0; i < mesh.vertices(); i++) {
-            int offset = i * 5;
-            vertices.vertex(poses.last().pose(), mesh.coordinates[offset] * scale, mesh.coordinates[offset + 1] * scale,
-                            mesh.coordinates[offset + 2] * scale)
-                    .color(mesh.colors[i]).uv(mesh.coordinates[offset + 3], mesh.coordinates[offset + 4])
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(poses.last().normal(), 0, 0, 1).endVertex();
+            int xyz = i * 3, uv = i * 5 + 3;
+            vertices.vertex(center.x + offsets[xyz], center.y + offsets[xyz + 1], center.z + offsets[xyz + 2])
+                    .color(mesh.colors[i]).uv(mesh.coordinates[uv], mesh.coordinates[uv + 1])
+                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                    .normal(normal.x, normal.y, normal.z).endVertex();
         }
-        poses.popPose(); renderedVertices += mesh.vertices(); return true;
+        renderedVertices += mesh.vertices();
+        return true;
     }
 
     private static Mesh mesh(ItemStack stack) {

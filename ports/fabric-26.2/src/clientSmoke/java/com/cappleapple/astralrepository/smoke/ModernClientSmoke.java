@@ -68,6 +68,10 @@ public final class ModernClientSmoke implements net.fabricmc.api.ClientModInitia
             } else if(phase==1&&mc.player!=null&&mc.level!=null&&mc.getSingleplayerServer()!=null&&mc.gui.overlay()==null){
                 verifyNames();mc.options.improvedTransparency().set(false);mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.FANCY);mc.gui.setScreen(null);server(ModernClientSmoke::workshop);next(2);
             } else if(phase==2&&ticks>120){
+                check(WorldVisuals.asyncBatches() > 0 && WorldVisuals.particlesEmitted() > 0,
+                        "Missing asynchronous transfer motion or particles");
+                LogUtils.getLogger().info("ASTRAL_TRANSFER_OK batches={} emissions={} frame={}",
+                        WorldVisuals.asyncBatches(), WorldVisuals.particlesEmitted(), WorldVisuals.performance());
                 check(AstralPlaneRenderType.ready(),"Astral render pipelines did not register");
                 check(RuneRenderer.visibleFaces()>0,"Rune packets did not reach the client");
                 check(RuneRenderer.renderedGlyphs()>0,"Rune world renderer produced no glyphs");

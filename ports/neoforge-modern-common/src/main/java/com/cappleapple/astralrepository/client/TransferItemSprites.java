@@ -21,6 +21,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -28,7 +30,58 @@ import org.joml.Vector3f;
 final class TransferItemSprites {
     private static final int MAX_MESHES=256, MAX_IDENTITIES=8192, MAX_QUADS=8;
     private record Quad(float[] coordinates, int[] colors, Identifier atlas) {}
-    private record Mesh(List<Quad> quads) {}
+    // The icon pass shares a camera and parent transform. Keep frame scratch on the client thread.
+    private static final Billboard BILLBOARD = new Billboard();
+    private static final class Billboard {
+        final Matrix4f parent = new Matrix4f(), basis = new Matrix4f();
+        final Quaternionf rotation = new Quaternionf();
+        final Vector3f forward = new Vector3f(), center = new Vector3f(), normal = new Vector3f(), offset = new Vector3f();
+        boolean ready;
+        float scale;
+        long revision;
+
+        void place(PoseStack.Pose pose, Quaternionf camera, float size, Vec3 position) {
+            if (!ready || scale != size * 2 || !rotation.equals(camera) || !parent.equals(pose.pose())) {
+                parent.set(pose.pose());
+                rotation.set(camera);
+                basis.set(parent).rotate(camera);
+                new Matrix3f().rotation(camera).transform(0, 0, 1, forward);
+                scale = size * 2;
+                revision++;
+                ready = true;
+            }
+            parent.transformPosition((float)position.x, (float)position.y, (float)position.z, center);
+            pose.transformNormal(forward.x, forward.y, forward.z, normal);
+        }
+
+        // The parent translation belongs to the center only. The offsets are directions.
+        void project(float[] coordinates, float[] offsets, int target) {
+            for (int i = 0; i < coordinates.length; i += 5) {
+                basis.transformDirection(coordinates[i] * scale, coordinates[i + 1] * scale, coordinates[i + 2] * scale, offset);
+                offsets[target++] = offset.x;
+                offsets[target++] = offset.y;
+                offsets[target++] = offset.z;
+            }
+        }
+    }
+
+    private static final class Mesh {
+        private final float[] offsets;
+        private long revision;
+        final List<Quad> quads;
+        Mesh(List<Quad> quads) {
+            this.quads = quads;
+            offsets = new float[quads.size() * 12];
+        }
+
+        float[] offsets() {
+            if (revision != BILLBOARD.revision) {
+                for (int i = 0; i < quads.size(); i++) BILLBOARD.project(quads.get(i).coordinates, offsets, i * 12);
+                revision = BILLBOARD.revision;
+            }
+            return offsets;
+        }
+    }
     private record Base(ItemStackRenderState model, Mesh fallback) {}
     private static final class Lookup {
         final ItemKey key; Base base;
@@ -44,24 +97,34 @@ final class TransferItemSprites {
     };
     private static final Set<RenderType> usedMaterials=new LinkedHashSet<>();
     private static int buildsRemaining,resolutionsRemaining,modelResolutions,renderedVertices,identitiesRemaining;
-    static void beginFrame() { identitiesRemaining=128; buildsRemaining=4; resolutionsRemaining=16; modelResolutions=renderedVertices=0; usedMaterials.clear(); }
+    static void beginFrame() {
+        BILLBOARD.ready = false;
+        identitiesRemaining=128; buildsRemaining=4; resolutionsRemaining=16; modelResolutions=renderedVertices=0; usedMaterials.clear();
+    }
     static int modelResolutions() { return modelResolutions; }
     static int renderedVertices() { return renderedVertices; }
     static void clearCache() { MESHES.clear(); BASES.clear(); IDENTITIES.clear(); IDENTITY_ORDER.clear(); usedMaterials.clear(); }
     static void flush(AstralBufferSource buffers) { for(var type:usedMaterials)buffers.endBatch(type); usedMaterials.clear(); }
     static boolean render(ItemStack stack,Vec3 position,PoseStack poses,AstralBufferSource buffers,Quaternionf camera,float size) {
         if(stack.isEmpty())return false; var mesh=mesh(stack); if(mesh==null)return false;
-        poses.pushPose(); poses.translate(position.x,position.y,position.z); poses.mulPose(camera);
-        float scale=size*2;
-        for(var quad:mesh.quads) {
-            var type=ResourceTransferRenderer.itemMaterial(quad.atlas); usedMaterials.add(type);
-            var vertices=buffers.getBuffer(type);
-            for(int i=0;i<4;i++) { int at=i*5; vertices.addVertex(poses.last().pose(),quad.coordinates[at]*scale,quad.coordinates[at+1]*scale,quad.coordinates[at+2]*scale)
-                .setColor(quad.colors[i]).setUv(quad.coordinates[at+3],quad.coordinates[at+4]).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(poses.last(),0,0,1); }
-            renderedVertices+=4;
+        BILLBOARD.place(poses.last(), camera, size, position);
+        float[] offsets = mesh.offsets();
+        Vector3f center = BILLBOARD.center, normal = BILLBOARD.normal;
+        int xyz = 0;
+        for (var quad : mesh.quads) {
+            var type = ResourceTransferRenderer.itemMaterial(quad.atlas);
+            usedMaterials.add(type);
+            var vertices = buffers.getBuffer(type);
+            for (int i = 0; i < 4; i++, xyz += 3) {
+                int uv = i * 5 + 3;
+                vertices.addVertex(center.x + offsets[xyz], center.y + offsets[xyz + 1], center.z + offsets[xyz + 2])
+                        .setColor(quad.colors[i]).setUv(quad.coordinates[uv], quad.coordinates[uv + 1])
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                        .setNormal(normal.x, normal.y, normal.z);
+            }
+            renderedVertices += 4;
         }
-        poses.popPose(); return true;
+        return true;
     }
     private static Mesh mesh(ItemStack stack) {
         var lookup=IDENTITIES.get(stack);

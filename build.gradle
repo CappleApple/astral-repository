@@ -27,8 +27,13 @@ neoForge {
         client { client(); systemProperty 'astral_repository.testClient', 'true'; gameDirectory = project.layout.projectDirectory.dir('run-client') }
         clientSmoke {
             client()
-            gameDirectory = project.layout.projectDirectory.dir('run-client-smoke')
+            gameDirectory = project.layout.projectDirectory.dir(project.hasProperty('transferFps') ? 'run-transfer-fps' : 'run-client-smoke')
             systemProperty 'astral_repository.clientSmoke', 'true'
+            if (project.hasProperty('transferFps')) {
+                systemProperty 'astral_repository.transferFps', 'true'
+                systemProperty 'astral_repository.transferStress', 'true' // WorldVisuals CPU timer
+                if (project.hasProperty('transferFpsCompat')) systemProperty 'astral_repository.transferFpsCompat', 'true'
+            }
             if (project.hasProperty('captureGuide')) systemProperty 'astral_repository.captureGuide', 'true'
             if (project.hasProperty('atlasOnly')) systemProperty 'astral_repository.atlasOnly', 'true'
             if (project.hasProperty('guideOnly')) systemProperty 'astral_repository.guideOnly', 'true'
@@ -220,8 +225,17 @@ tasks.named('jar', Jar).configure { exclude 'data/astral_repository_transition_t
 
 
 
-def smokeResult = layout.buildDirectory.file('client-smoke/result.txt')
+def smokeResult = layout.buildDirectory.file(project.hasProperty('transferFps') ? 'transfer-fps/latest/result.txt' : 'client-smoke/result.txt')
+def transferFpsOptions = layout.projectDirectory.file('run-transfer-fps/options.txt').asFile
 tasks.named('runClientSmoke').configure {
+    if (project.hasProperty('transferFps')) {
+        doFirst {
+            if (!transferFpsOptions.exists()) {
+                transferFpsOptions.parentFile.mkdirs()
+                transferFpsOptions.text = 'version:3955\nonboardAccessibility:false\npauseOnLostFocus:false\nsoundCategory_master:0.0\nenableVsync:false\nmaxFps:260\ntutorialStep:none\n'
+            }
+        }
+    }
     doFirst {
         def result = smokeResult.get().asFile
         result.parentFile.mkdirs()

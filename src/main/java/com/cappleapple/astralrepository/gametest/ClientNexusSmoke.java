@@ -42,7 +42,8 @@ public final class ClientNexusSmoke {
     private static EditBox editedPriority;
     private static RuneSettingsScreen previousEditor;
     private static long jadeShownBefore,builtInShownBefore;
-    private static final Path OUT=Path.of("../build/client-smoke");
+    private static final boolean TRANSFER_FPS=Boolean.getBoolean("astral_repository.transferFps");
+    private static final Path OUT=Path.of(TRANSFER_FPS?"../build/transfer-fps/latest":"../build/client-smoke");
     private static final BlockPos NEXUS=new BlockPos(1,-59,0),CHEST=new BlockPos(3,-59,0),PUSH_TARGET=new BlockPos(-2,-59,0),PULL_TARGET=new BlockPos(0,-59,2);
     @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGHEST) public static void tick(ClientTickEvent.Post event){
         if(!Boolean.getBoolean("astral_repository.clientSmoke")||done)return;
@@ -57,8 +58,9 @@ public final class ClientNexusSmoke {
                 next(1);mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);mc.options.guiScale().set(2);mc.options.renderDistance().set(3);mc.resizeDisplay();
                 mc.createWorldOpenFlows().createFreshLevel("astral-smoke-"+System.currentTimeMillis(),new LevelSettings("Astral smoke",GameType.CREATIVE,false,Difficulty.PEACEFUL,true,new GameRules(),WorldDataConfiguration.DEFAULT),new WorldOptions(42,false,false),r->r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),mc.screen);
             } else if(phase==1&&mc.level!=null&&mc.player!=null&&mc.getSingleplayerServer()!=null&&!pending&&mc.getOverlay()==null){
-                server(2,ClientNexusSmoke::workshop);
+                server(2,TRANSFER_FPS?TransferFpsClientSmoke::setup:ClientNexusSmoke::workshop);
             } else if(phase==2&&ticks>180&&!pending){
+                if(TRANSFER_FPS){if(TransferFpsClientSmoke.tick(OUT)){done=true;mc.stop();}return;}
                 if(Boolean.getBoolean("astral_repository.runeUpdateOnly")){if(RuneUpdateClientSmoke.tick()){Files.createDirectories(OUT);Files.writeString(OUT.resolve("result.txt"),"PASS: focused Blocking Rune and actual linking-glint rendering; see rune-update/result.txt and screenshot.\n");done=true;mc.stop();}return;}
                 if(Boolean.getBoolean("astral_repository.nexusTransitionTest")){if(NexusTransitionClientSmoke.tick()){done=true;mc.stop();}return;}
                 if(Boolean.getBoolean("astral_repository.cloudDepthOnly")){CloudDepthClientSmoke.verify();done=true;mc.stop();return;}

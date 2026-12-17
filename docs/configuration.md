@@ -210,6 +210,8 @@ Animation budgets change presentation only. Real item, fluid, energy, and Source
 
 
 
+The client checks the camera view and loaded opaque blocks before drawing transfers or spawning trail particles. If a gap or a partial block leaves visibility uncertain, the effect stays eligible for drawing. A hidden flight still ages and counts toward `maxActiveTransfers`. Turning back toward it shows its current position.
+
 Ordinary overflow item icons reuse flattened baked GUI faces. Custom item renderers or complex models use their particle artwork. Preparation is spread over frames (128 new identities, 16 model resolutions, and four flattened meshes per frame); a new icon can wait briefly for its model. Full 3D flights keep their display mode until they finish.
 
 The server sends at most one visual batch per observer per tick. Workstation updates are coalesced separately and take priority over moving effects; overload resets stale workstation displays. Encoding work and temporary buffers are bounded as well as outgoing bytes. No animation packets or cosmetic route calculations are needed in dimensions with no players.
@@ -298,7 +300,7 @@ This setting does not accelerate physical furnace cooking, Create machines, or e
 
 | `bufferCapacity` | 4,096 | Power Node internal item-capacity units. |
 
-| `particleDensity` | 1.0 | Cosmetic particle budget multiplier; 0 disables transfer trails while travelling resource sprites remain visible. |
+| `particleDensity` | 1.0 | Cosmetic particle budget multiplier. Zero suppresses new moving transfer animations and trail emissions. Existing moving animations can finish. |
 
 
 

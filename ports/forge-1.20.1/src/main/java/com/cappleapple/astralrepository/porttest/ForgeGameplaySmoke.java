@@ -45,6 +45,22 @@ public final class ForgeGameplaySmoke {
                 mc.options.guiScale().set(2);mc.options.renderDistance().set(3);mc.resizeDisplay();mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
                 next(1);mc.createWorldOpenFlows().createFreshLevel("astral-gameplay-"+System.currentTimeMillis(),new LevelSettings("Astral gameplay",GameType.CREATIVE,false,Difficulty.PEACEFUL,true,new GameRules(),WorldDataConfiguration.DEFAULT),new WorldOptions(42,false,false),r->r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
             }else if(phase==1&&mc.player!=null&&mc.level!=null&&mc.getSingleplayerServer()!=null&&mc.getOverlay()==null){mc.setScreen(null);server(ForgeGameplaySmoke::workshop);next(2);
+            } else if (phase == 2 && ticks == 40) {
+                var from = new BlockPos(1, -58, 2);
+                var to = new BlockPos(4, -58, 2);
+                for (int i = 0; i < 160; i++) {
+                    WorldVisuals.add(new NetworkPackets.Visual(from, to, new ItemStack(Items.IRON_INGOT), 0x80cfff, 50, -1));
+                }
+                WorldVisuals.add(new NetworkPackets.Visual(from, to, ItemStack.EMPTY, 0x80cfff, 50, -3));
+            } else if (phase == 2 && ticks == 65) {
+                var frame = WorldVisuals.performance();
+                check(frame.itemsDrawn() > 0 && frame.iconsDrawn() > 0 && frame.resourcesDrawn() > 0,
+                        "Expected visible models, icons and energy transfers");
+                check(WorldVisuals.asyncBatches() > 0 && WorldVisuals.particlesEmitted() > 0,
+                        "Missing asynchronous transfer motion or particles");
+                LogUtils.getLogger().info("ASTRAL_TRANSFER_OK batches={} emissions={} frame={}",
+                        WorldVisuals.asyncBatches(), WorldVisuals.particlesEmitted(), frame);
+                capture("transfers.png");
             }else if(phase==2&&ticks>100){
                 if (!cloudDepthChecked) {
                     CloudDepthClientSmoke.verify();
