@@ -84,6 +84,10 @@ public final class ModernClientSmoke {
             } else if(phase==1&&mc.player!=null&&mc.level!=null&&mc.getSingleplayerServer()!=null&&mc.gui.overlay()==null){
                 mc.options.improvedTransparency().set(false);mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.FANCY);mc.gui.setScreen(null);server(ModernClientSmoke::workshop);next(2);
             } else if(phase==2&&ticks>120){
+                check(WorldVisuals.asyncBatches() > 0 && WorldVisuals.particlesEmitted() > 0,
+                        "Missing asynchronous transfer motion or particles");
+                LogUtils.getLogger().info("ASTRAL_TRANSFER_OK batches={} emissions={} frame={}",
+                        WorldVisuals.asyncBatches(), WorldVisuals.particlesEmitted(), WorldVisuals.performance());
                 verifyNames();
                 verifyPlacedBlocks();
                 check(AstralPlaneRenderType.ready(),"Astral render pipelines did not register");
